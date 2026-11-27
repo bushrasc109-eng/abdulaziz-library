@@ -1,0 +1,693 @@
+(function () {
+  'use strict';
+  const S = window.SITE, P = window.Prayer;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf = new Intl.NumberFormat('ar-SA');
+  const N = n => nf.format(n);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+  };
+  const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
+  let toastT;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+
+  const ICON = {
+    pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    gps: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
+    lamp: '<svg viewBox="0 0 24 24"><path d="M12 2v3M8 5h8l-1 3H9zM7 8h10l2 8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M10 19v3h4v-3"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M12 7v14M3 18V4h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    sunrise: '<svg viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M8 6l4-4 4 4"/></svg>',
+    sunset: '<svg viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M16 5l-4 4-4-4"/></svg>',
+    moon: '<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>',
+    stars: '<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/><path d="M17 3l.7 1.6L19.3 5l-1.6.7L17 7.3l-.7-1.6L14.7 5l1.6-.4z"/></svg>',
+    mosque: '<svg viewBox="0 0 24 24"><path d="M12 2c2 3 5 4 5 8v1H7v-1c0-4 3-5 5-8zM5 11h14v10H5zM10 21v-4a2 2 0 0 1 4 0v4"/></svg>',
+    heart: '<svg viewBox="0 0 24 24"><path d="M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="M14.45 13.39l5.05-4.69C20.2 8 21 6.85 21 5.75a2.75 2.75 0 0 0-4.8-1.84.28.28 0 0 1-.4 0A2.75 2.75 0 0 0 11 5.75c0 1.2.8 2.25 1.5 2.95L16 11.95"/><path d="M2 15l6 6M7 20l1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a1 1 0 0 0-2.75-2.91"/></svg>',
+    beads: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.6"/><circle cx="17.3" cy="6.7" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/><circle cx="17.3" cy="17.3" r="1.6"/><circle cx="6.7" cy="6.7" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="6.7" cy="17.3" r="1.6"/><path d="M12 18v4"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></svg>',
+    share: '<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
+    reset: '<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" class="chev"><path d="M9 6l6 6-6 6"/></svg>',
+    fast: '<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-6 7 6v11"/><path d="M12 14a2 2 0 1 0 0-4"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+    drop: '<svg viewBox="0 0 24 24"><path d="M12 2.7s6 6.3 6 11.3a6 6 0 0 1-12 0c0-5 6-11.3 6-11.3z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" class="inline-ico"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    dotsV: '<svg viewBox="0 0 24 24" class="inline-ico"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>',
+    dotsH: '<svg viewBox="0 0 24 24" class="inline-ico"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>',
+    iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
+    orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
+    heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-.8.8a4 4 0 0 1-2.3-2.3l.8-.8-1-2z"/></svg>'
+  };
+  const PRAYER_ICON = { fajr: 'stars', sunrise: 'sunrise', dhuhr: 'sun', asr: 'sun', maghrib: 'sunset', isha: 'moon' };
+
+  /* ====================== الموقع وأوقات الصلاة ====================== */
+  const DEVICE_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Riyadh'; } catch (e) { return 'Asia/Riyadh'; } })();
+  const RIYADH = window.CITIES[0];
+  const DEFAULT_LOC = { name: RIYADH.name, lat: RIYADH.lat, lng: RIYADH.lng, country: 'SA', tz: 'Asia/Riyadh', source: 'default' };
+  let loc = store.get('loc', null) || DEFAULT_LOC;
+  let geoStatus = 'idle'; // idle | locating | ok | denied | unavailable | timeout | unsupported | insecure
+  const inApp = /FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|musical_ly|Twitter|WhatsApp|LinkedIn/i.test(navigator.userAgent);
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  function setLoc(l) { loc = l; store.set('loc', l); refreshAll(); }
+
+  function nearestCity(lat, lng) {
+    let best = null, bd = Infinity;
+    for (const c of window.CITIES) { const d = P.distanceKm(lat, lng, c.lat, c.lng); if (d < bd) { bd = d; best = c; } }
+    return { city: best, km: bd };
+  }
+
+  async function placeName(lat, lng) {
+    const near = nearestCity(lat, lng);
+    if (near.km <= 20) return { name: near.city.name, country: near.city.country };
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lng.toFixed(4)}&localityLanguage=ar`, { signal: ctl.signal });
+      clearTimeout(t);
+      const j = await r.json();
+      const name = j.city || j.locality || j.principalSubdivision;
+      if (name) return { name, country: j.countryCode || near.city.country };
+    } catch (e) { }
+    if (near.km <= 60) return { name: 'قرب ' + near.city.name, country: near.city.country };
+    return { name: 'موقعك الحالي', country: near.km < 400 ? near.city.country : '' };
+  }
+
+  function requestGPS(userInitiated) {
+    if (!window.isSecureContext && location.hostname !== 'localhost') { geoStatus = 'insecure'; refreshAll(); return; }
+    if (!('geolocation' in navigator)) { geoStatus = 'unsupported'; refreshAll(); return; }
+    geoStatus = 'locating'; refreshAll();
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      const prev = loc;
+      // اعرض الأوقات فوراً بالإحداثيات، ثم حدّث الاسم
+      const quick = nearestCity(lat, lng);
+      geoStatus = 'ok';
+      setLoc({ name: prev.source === 'gps' && P.distanceKm(lat, lng, prev.lat, prev.lng) < 3 ? prev.name : (quick.km <= 20 ? quick.city.name : 'جارٍ تحديد المدينة…'), lat, lng, country: quick.km < 400 ? quick.city.country : '', tz: DEVICE_TZ, source: 'gps', ts: Date.now() });
+      const place = await placeName(lat, lng);
+      if (loc.source === 'gps' && loc.lat === lat) setLoc({ ...loc, name: place.name, country: place.country || loc.country });
+      if (userInitiated) toast('تم تحديث الأوقات حسب ' + place.name);
+    }, err => {
+      geoStatus = err.code === 1 ? 'denied' : err.code === 3 ? 'timeout' : 'unavailable';
+      refreshAll();
+      if (userInitiated && geoStatus === 'denied') openLocationSheet();
+    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: userInitiated ? 0 : 10 * 60 * 1000 });
+  }
+
+  async function initLocation() {
+    const saved = store.get('loc', null);
+    if (saved && saved.source === 'manual') return; // اختار مدينة بنفسه — لا نغيّرها تلقائياً
+    try {
+      if (navigator.permissions) {
+        const p = await navigator.permissions.query({ name: 'geolocation' });
+        if (p.state === 'denied') { geoStatus = 'denied'; refreshAll(); return; }
+      }
+    } catch (e) { }
+    requestGPS(false);
+  }
+
+  const fmtTime = (d, tz) => d ? new Intl.DateTimeFormat('ar-SA', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz }).format(d) : '—';
+  const fmtGreg = (d, tz) => new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(d);
+  const weekday = (d, tz) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(d));
+  function fmtCountdown(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const pad = n => N(n).padStart(2, '٠');
+    return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
+  }
+
+  function locLabel() {
+    if (geoStatus === 'locating' && loc.source !== 'gps') return 'جارٍ تحديد موقعك…';
+    return loc.name;
+  }
+  function geoNoteHTML() {
+    if (loc.source === 'gps' || loc.source === 'manual') return '';
+    if (geoStatus === 'locating' || geoStatus === 'idle') return '';
+    const msg = {
+      denied: 'إذن الموقع مرفوض، فالأوقات حالياً حسب الرياض.',
+      timeout: 'تعذّر تحديد موقعك، فالأوقات حالياً حسب الرياض.',
+      unavailable: 'تعذّر تحديد موقعك، فالأوقات حالياً حسب الرياض.',
+      unsupported: 'المتصفح لا يدعم تحديد الموقع، فالأوقات حالياً حسب الرياض.',
+      insecure: 'تحديد الموقع يحتاج رابطاً آمناً (https).'
+    }[geoStatus] || '';
+    return `<div class="geo-note"><span>${msg}</span><button class="btn sm" data-act="loc-sheet">اختر مدينتك</button></div>`;
+  }
+
+  /* ====================== سنن هذا الوقت ====================== */
+  function sunnahNow(now) {
+    const t = P.forDay(loc, now), tz = loc.tz, items = [];
+    const wd = weekday(now, tz); // 0 = الأحد
+    const h = P.hijri(now, tz);
+    const after = k => t[k] && now >= t[k];
+    const before = k => t[k] && now < t[k];
+    const add = (icon, title, sub, href) => items.push({ icon, title, sub, href });
+    const friday = (wd === 5 && before('maghrib')) || (wd === 4 && after('maghrib'));
+    if (friday) add('book', 'سورة الكهف', 'من قرأها يوم الجمعة أضاء له من النور ما بين الجمعتين', 'https://quran.com/ar/18');
+    if (wd === 5 && after('asr') && before('maghrib')) add('heart', 'ساعة الإجابة', 'آخر ساعة بعد عصر الجمعة — ادعُ له فيها');
+    if (friday) add('heart', 'الإكثار من الصلاة على النبي ﷺ', 'في ليلة الجمعة ويومها', '#/tasbeeh?p=8');
+    if (after('fajr') && before('dhuhr')) {
+      add('sun', 'أذكار الصباح', 'حصنك اليومي — وأهدِ أجرها له', '#/adhkar?c=morning');
+      if (t.sunrise && now >= new Date(t.sunrise.getTime() + 15 * 60000) && now < new Date(t.dhuhr.getTime() - 10 * 60000)) add('sunrise', 'صلاة الضحى', 'تجزئ عن الصدقة على كل مفصل — ركعتان فأكثر');
+    } else if (after('asr') && before('maghrib')) {
+      add('sunset', 'أذكار المساء', 'من العصر إلى المغرب', '#/adhkar?c=evening');
+    } else if (after('maghrib') && before('isha')) {
+      add('sunset', 'أذكار المساء', 'ما زال وقتها', '#/adhkar?c=evening');
+    } else if (after('isha') || before('fajr')) {
+      add('book', 'سورة الملك', '«هي المانعة، تنجي من عذاب القبر»', 'https://quran.com/ar/67');
+      add('moon', 'أذكار النوم والوتر', 'اختم يومك بالذكر وصلاة الوتر', '#/adhkar?c=sleep');
+    } else if (after('dhuhr') && before('asr')) {
+      add('mosque', 'أذكار بعد الصلاة', 'التسبيح والتحميد والتكبير ٣٣', '#/adhkar?c=prayer');
+    }
+    const tomorrowFast = (wd === 0 || wd === 3) && after('maghrib');
+    if (tomorrowFast) add('fast', 'صيام الغد', wd === 0 ? 'غداً الإثنين — تُعرض فيه الأعمال' : 'غداً الخميس — تُعرض فيه الأعمال');
+    if (h.day >= 12 && h.day <= 14 && after('maghrib')) add('moon', 'الأيام البيض', 'صيام ١٣ و١٤ و١٥ من الشهر الهجري');
+    if (!items.length) add('heart', 'ادعُ له', 'دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن', '#/duas');
+    return items.slice(0, 3);
+  }
+
+  /* ====================== المكوّنات ====================== */
+  function prayerHero(full) {
+    const now = new Date();
+    const t = P.forDay(loc, now), nx = P.next(loc, now);
+    const shown = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    const h = P.hijri(now, loc.tz);
+    return `
+    <section class="sea fade-in" aria-label="أوقات الصلاة">
+      <div class="sea-top">
+        <span>${full ? 'الصلاة القادمة' : 'أوقات الصلاة'}</span>
+        <button class="loc-pill" data-act="loc-sheet" aria-label="تغيير الموقع">${ICON.pin}<span data-bind="loc">${esc(locLabel())}</span></button>
+      </div>
+      <p class="next-label center">تبقّى على أذان <b data-bind="next-name">${nx.name}</b></p>
+      <p class="countdown center" data-countdown aria-live="off">${fmtCountdown(nx.at - now)}</p>
+      <p class="next-time center num" data-bind="next-time">${fmtTime(nx.at, loc.tz)}</p>
+      <div class="dates"><span>${esc(h.text)}</span><span>•</span><span>${fmtGreg(now, loc.tz)}</span></div>
+      ${full ? '' : `<div class="mini-times">${shown.map(k => `<div class="${nx.key === k ? 'now' : ''}">${P.NAMES[k]}<b class="num">${fmtTime(t[k], loc.tz).replace(/\s?[صم]$/, '')}</b></div>`).join('')}</div>`}
+      ${geoNoteHTML()}
+    </section>`;
+  }
+
+  function sectionDivider() { return `<div class="divider" aria-hidden="true">${ICON.orn}</div>`; }
+
+  function shareCard() {
+    return `
+    <section class="card center">
+      <h2>شارك الصفحة</h2>
+      <p class="muted small">الدالّ على الخير كفاعله — كل قراءة ودعاء من صديق قد يكون صدقة جارية له.</p>
+      <div class="share-btns">
+        <button class="btn" data-act="share">${ICON.share} مشاركة</button>
+        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('مكتبة ' + S.name + ' رحمه الله — صدقة جارية، اقرأ وادعُ له\n' + location.origin + location.pathname)}">${ICON.whatsapp} واتساب</a>
+      </div>
+      <div class="divider" aria-hidden="true">${ICON.orn}</div>
+      <h3>أضِف الصفحة كتطبيق على جوالك</h3>
+      <div id="installArea"></div>
+      <div class="chips" style="justify-content:center;margin-top:10px">
+        <button class="chip ${isIOS ? 'active' : ''}" data-install="ios">آيفون</button>
+        <button class="chip ${!isIOS ? 'active' : ''}" data-install="android">أندرويد</button>
+      </div>
+      <ol class="install-steps" style="text-align:start" id="installSteps">${installSteps(isIOS ? 'ios' : 'android')}</ol>
+    </section>`;
+  }
+  function installSteps(k) {
+    return k === 'ios'
+      ? '<li>افتح الصفحة في متصفح Safari.</li><li>اضغط زر المشاركة ' + ICON.iosShare + ' أسفل الشاشة.</li><li>اختر «إضافة إلى الشاشة الرئيسية».</li><li>اضغط «إضافة».</li>'
+      : '<li>افتح الصفحة في متصفح Chrome.</li><li>اضغط قائمة النقاط ' + ICON.dotsV + ' في الأعلى.</li><li>اختر «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».</li><li>اضغط «إضافة».</li>';
+  }
+
+  /* ====================== الصفحات ====================== */
+  const pages = {};
+
+  pages.home = () => {
+    const items = sunnahNow(new Date());
+    return `
+    <header class="hero fade-in">
+      <h1>مكتبة ${esc(S.name)}</h1>
+      <p class="rahimahu">رحمه الله وأسكنه فسيح جناته</p>
+      <p class="ayah">${S.ayah}</p>
+    </header>
+    <div class="stack" style="margin-top:22px">
+      <div data-region="hero">${prayerHero(false)}</div>
+      <section class="card" data-region="sunnah">
+        <h2 style="font-size:21px;margin-bottom:12px">سنن هذا الوقت</h2>
+        ${items.map(i => `<${i.href ? `a href="${i.href}" ${i.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}` : 'div'} class="sunnah-item"><span class="ico">${ICON[i.icon]}</span><span><b>${i.title}</b><span>${i.sub}</span></span></${i.href ? 'a' : 'div'}>`).join('')}
+      </section>
+      <a class="feature-link" href="#/duas">${ICON.heart}<span><h3>ادعُ له</h3><p>دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن</p></span>${ICON.chev}</a>
+      <nav class="tiles" aria-label="الأقسام">
+        <a class="tile" href="#/quran">${ICON.book}القرآن</a>
+        <a class="tile" href="#/adhkar">${ICON.sun}الأذكار</a>
+        <a class="tile" href="#/tasbeeh">${ICON.beads}المسبحة</a>
+      </nav>
+      <section class="sea donate">
+        <p class="gold" style="margin:0;color:var(--on-sea-accent)">تصدّق عنه</p>
+        <h2 style="color:#fbf6ec">صدقة جارية باسمه</h2>
+        <p class="small" style="opacity:.85;margin:6px 0 0">اجعل عطاءك باسمه — يجري له أجره ما بقي الناس ينتفعون.</p>
+        <div class="box"><b>صدقة جارية عن ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
+        <a class="btn gold-btn" style="margin-top:16px;padding:0 36px" href="${S.donateUrl}" target="_blank" rel="noopener">تبرّع الآن</a>
+        <div class="deeds">
+          <div>${ICON.heart}الدعاء له</div><div>${ICON.drop}سقيا الماء</div><div>${ICON.book}وقف مصحف</div><div>${ICON.mosque}بناء المساجد</div>
+        </div>
+      </section>
+    </div>
+    ${sectionDivider()}
+    <blockquote class="center" style="margin:0">
+      <p style="font-family:var(--font-display);font-size:22px;line-height:2;color:var(--primary);margin:0">«اللهم اجعل قبره روضةً من رياض الجنة، ولا تجعله حفرةً من حفر النار»</p>
+    </blockquote>
+    ${sectionDivider()}
+    ${shareCard()}
+    <p class="foot">صدقة جارية عن ${esc(S.name)} — رحمه الله<br>
+    <button class="link-btn" data-act="intro">عن الصفحة</button></p>`;
+  };
+
+  pages.prayer = () => {
+    const now = new Date();
+    const t = P.forDay(loc, now), nx = P.next(loc, now);
+    const q = Math.round(P.qibla(loc.lat, loc.lng));
+    return `
+    <div class="page-head"><h2>الصلاة</h2><p class="muted small">أوقات دقيقة حسب موقعك — تُحسب على جهازك وتعمل بدون إنترنت</p></div>
+    <div class="stack">
+      <div data-region="hero">${prayerHero(true)}</div>
+      <section class="card times-list" data-region="times">${timesList(t, nx, now)}</section>
+      <section class="card">
+        <div class="row between"><h3>${ICON.pin.replace('<svg', '<svg style="color:var(--gold);vertical-align:middle"')} الموقع</h3><span class="xs muted">طريقة الحساب: ${t.methodLabel}</span></div>
+        <p style="margin:8px 0 2px"><b data-bind="loc">${esc(locLabel())}</b></p>
+        <p class="xs muted" style="margin:0" data-bind="loc-src">${loc.source === 'gps' ? 'محدّد تلقائياً من موقع جوالك' : loc.source === 'manual' ? 'مدينة اخترتها بنفسك' : 'افتراضي — لم يُحدَّد موقعك بعد'}</p>
+        <div class="row" style="margin-top:14px;flex-wrap:wrap">
+          <button class="btn sm" data-act="gps">${ICON.gps} حدّث حسب موقعي</button>
+          <button class="btn sm ghost" data-act="loc-sheet">اختيار مدينة</button>
+        </div>
+      </section>
+      <section class="card">
+        <h3>اتجاه القبلة</h3>
+        <div class="qibla" style="margin-top:12px">
+          <div class="dial" id="dial"><span class="n">ش</span><div class="rose" id="rose"><div class="needle" style="transform:rotate(${q}deg)"></div></div><span class="dot"></span></div>
+          <div>
+            <p style="margin:0">القبلة على <b class="num">${N(q)}°</b> من الشمال باتجاه عقارب الساعة.</p>
+            <button class="btn sm ghost" style="margin-top:10px" data-act="compass">تفعيل البوصلة</button>
+            <p class="xs muted" id="compassNote" style="margin:6px 0 0"></p>
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <h3>السنن الرواتب</h3>
+        <p class="small muted" style="margin:4px 0 10px">«من صلّى اثنتي عشرة ركعة في يوم وليلة بُني له بهنّ بيتٌ في الجنة»</p>
+        <ul class="clean rawatib">
+          <li><span>الفجر</span><span class="muted">ركعتان قبلها</span></li>
+          <li><span>الظهر</span><span class="muted">أربع قبلها وركعتان بعدها</span></li>
+          <li><span>المغرب</span><span class="muted">ركعتان بعدها</span></li>
+          <li><span>العشاء</span><span class="muted">ركعتان بعدها</span></li>
+        </ul>
+      </section>
+    </div>`;
+  };
+  function timesList(t, nx, now) {
+    return P.ORDER.map(k => `
+      <div class="time-row ${nx.key === k && t[k] && t[k] > now ? 'next' : ''} ${t[k] && t[k] <= now ? 'passed' : ''}">
+        <span class="name">${ICON[PRAYER_ICON[k]]}${P.NAMES[k]}<span class="badge">القادمة</span></span>
+        <span class="t">${fmtTime(t[k], loc.tz)}</span>
+      </div>`).join('');
+  }
+
+  pages.quran = () => {
+    const juz = store.get('juz', []), khatmat = store.get('khatmat', 0), last = store.get('lastSurah', null);
+    return `
+    <div class="page-head"><h2>القرآن الكريم</h2><p class="muted small">اقرأ وأهدِ الأجر له</p></div>
+    <div class="stack">
+      ${last ? `<a class="feature-link" href="https://quran.com/ar/${last}" target="_blank" rel="noopener" data-surah="${last}">${ICON.book}<span><h3>أكمل القراءة</h3><p>سورة ${window.SURAHS[last - 1]}</p></span>${ICON.chev}</a>` : ''}
+      <section>
+        <h3 style="margin-bottom:10px">سور مختارة</h3>
+        <div class="surah-grid">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why)).join('')}</div>
+      </section>
+      <section class="card">
+        <div class="row between"><h3>ختمة له</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
+        <p class="small muted" style="margin:4px 0 12px">اضغط على الجزء لفتحه، واضغط مطوّلاً (أو مرتين) لتعليمه كمقروء.</p>
+        <div class="progress" style="margin-bottom:12px"><i style="width:${juz.length / 30 * 100}%"></i></div>
+        <div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `<button class="juz ${juz.includes(i + 1) ? 'done' : ''}" data-juz="${i + 1}" aria-label="الجزء ${i + 1}">${N(i + 1)}</button>`).join('')}</div>
+      </section>
+      <section>
+        <h3 style="margin-bottom:10px">فهرس السور</h3>
+        <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input class="field" id="surahSearch" type="search" placeholder="ابحث عن سورة…" aria-label="ابحث عن سورة"></div>
+        <div class="surah-grid" id="surahList" style="margin-top:12px">${window.SURAHS.map((_, i) => surahLink(i + 1)).join('')}</div>
+      </section>
+    </div>`;
+  };
+  function surahLink(n, why) {
+    return `<a class="surah" href="https://quran.com/ar/${n}" target="_blank" rel="noopener" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
+  }
+
+  function defaultAdhkarCat() {
+    const now = new Date(), t = P.forDay(loc, now);
+    if (now >= t.fajr && now < t.asr) return 'morning';
+    if (now >= t.asr && now < new Date(t.isha.getTime() + 60 * 60000)) return 'evening';
+    return 'sleep';
+  }
+  const todayKey = () => P.ymdIn(new Date(), loc.tz);
+  function adhkarState(cat) {
+    const k = todayKey(), key = `adhkar:${cat}`, saved = store.get(key, null);
+    const items = window.ADHKAR[cat].items;
+    if (saved && saved.d === `${k.y}-${k.m}-${k.d}` && saved.r.length === items.length) return saved;
+    return { d: `${k.y}-${k.m}-${k.d}`, r: items.map(i => i.n) };
+  }
+  pages.adhkar = (params) => {
+    const cat = window.ADHKAR[params.c] ? params.c : defaultAdhkarCat();
+    const st = adhkarState(cat), items = window.ADHKAR[cat].items;
+    const total = items.reduce((a, i) => a + i.n, 0), left = st.r.reduce((a, b) => a + b, 0);
+    return `
+    <div class="page-head"><h2>الأذكار</h2><p class="muted small">اضغط على الذكر للعدّ — يُحفظ تقدّمك لليوم</p></div>
+    <div class="chips" role="tablist">${Object.entries(window.ADHKAR).map(([k, v]) => `<a role="tab" aria-selected="${k === cat}" class="chip ${k === cat ? 'active' : ''}" href="#/adhkar?c=${k}">${v.label}</a>`).join('')}</div>
+    <div class="row between" style="margin:12px 0 6px"><span class="small muted"><span data-bind="adhkar-done">${N(items.filter((_, i) => st.r[i] === 0).length)}</span> من ${N(items.length)}</span><button class="link-btn" data-act="adhkar-reset" data-cat="${cat}">${'إعادة'}</button></div>
+    ${window.ADHKAR[cat].note ? `<p class="adhkar-note small">${window.ADHKAR[cat].note}</p>` : ''}
+    <div class="progress"><i data-bind="adhkar-bar" style="width:${(1 - left / total) * 100}%"></i></div>
+    <div class="stack" style="margin-top:16px" data-cat="${cat}">
+      ${items.map((it, i) => `
+      <article class="card dhikr ${st.r[i] === 0 ? 'done' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="ذكر ${i + 1}، المتبقي ${st.r[i]}">
+        ${it.title ? `<div class="title">${it.title}</div>` : ''}
+        <p class="text ${it.t.includes('﴿') ? 'q' : ''}">${it.t}</p>
+        ${it.f ? `<p class="fadl">${it.f}</p>` : ''}
+        <div class="counter"><span class="small muted">${it.n > 1 ? `التكرار ${N(it.n)} مرات` : 'مرة واحدة'}</span><span class="count-btn" data-count>${st.r[i] === 0 ? ICON.check : N(st.r[i])}</span></div>
+      </article>`).join('')}
+      <div class="card done-banner" data-bind="adhkar-finish" ${left === 0 ? '' : 'hidden'}>
+        <div class="big">${ICON.heartFill}</div><h3>تقبّل الله منك</h3><p class="muted small">اللهم اجعل ثوابها في ميزان ${esc(S.name)}</p>
+      </div>
+    </div>`;
+  };
+
+  pages.tasbeeh = (params) => {
+    const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 });
+    if (params.p != null && window.TASBEEH[+params.p]) { st.p = +params.p; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); }
+    return `
+    <div class="page-head"><h2>المسبحة</h2><p class="muted small">سبّح وأهدِ الأجر له — اضغط على الدائرة أو زر المسافة</p></div>
+    <div class="tasbeeh-stage">
+      <select class="field" id="tPhrase" aria-label="الذكر">${window.TASBEEH.map((p, i) => `<option value="${i}" ${i === st.p ? 'selected' : ''}>${p}</option>`).join('')}</select>
+      <div class="tasbeeh-phrase" id="tText">${window.TASBEEH[st.p]}</div>
+      <button class="bead-btn" id="bead" aria-label="سبّح">
+        <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" id="ring" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="289"/></svg>
+        <span><span class="c" id="tCount">${N(st.c)}</span><span class="of" id="tOf" style="display:block">${st.target ? 'من ' + N(st.target) : 'بلا حد'}</span></span>
+      </button>
+      <div class="chips" style="justify-content:center">${[33, 100, 1000, 0].map(n => `<button class="chip ${st.target === n ? 'active' : ''}" data-target="${n}">${n ? N(n) : '∞'}</button>`).join('')}</div>
+      <div class="stat"><div>الدورات<b id="tRounds">${N(st.rounds)}</b></div><div>مجموع تسبيحك<b id="tTotal">${N(st.total)}</b></div></div>
+      <button class="btn ghost sm" data-act="t-reset">${ICON.reset} تصفير العدّاد</button>
+    </div>`;
+  };
+
+  pages.duas = () => {
+    const count = store.get('duaCount', 0);
+    return `
+    <div class="page-head"><h2>ادعُ له</h2><p class="muted small">دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن</p></div>
+    <div class="stack">
+      <section class="card dua-counter">
+        <div><b>دعوتَ له</b><div class="small muted"><span class="num" id="duaCount">${N(count)}</span> مرة من هذا الجهاز</div></div>
+        <button class="btn heart-btn" data-act="dua-plus">${ICON.heart} دعوتُ له</button>
+      </section>
+      ${window.DUAS.map((d, i) => `
+      <article class="card dua">
+        <p class="text">${esc(d.t)}</p>
+        <div class="meta"><span class="src">${d.s ? esc(d.s) : ''}</span>
+          <span class="acts"><button data-copy="${i}" aria-label="نسخ الدعاء">${ICON.copy}</button><button data-share-dua="${i}" aria-label="مشاركة الدعاء">${ICON.share}</button></span>
+        </div>
+      </article>`).join('')}
+    </div>`;
+  };
+
+  /* ====================== التوجيه ====================== */
+  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له' };
+  let route = { name: 'home', params: {} };
+  function parseHash() {
+    const h = location.hash.replace(/^#\/?/, '');
+    const [path, qs] = h.split('?');
+    const params = {};
+    (qs || '').split('&').filter(Boolean).forEach(p => { const [k, v] = p.split('='); params[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
+    return { name: pages[path] ? path : 'home', params };
+  }
+  function render(scrollTop = true) {
+    route = parseHash();
+    const main = $('#main');
+    main.innerHTML = pages[route.name](route.params);
+    $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === route.name || (route.name === 'duas' && a.dataset.tab === 'home')));
+    $('#backBtn').hidden = route.name === 'home';
+    $('#topbarTitle').textContent = TITLES[route.name];
+    document.title = (TITLES[route.name] ? TITLES[route.name] + ' — ' : '') + 'مكتبة ' + S.name;
+    if (scrollTop) window.scrollTo(0, 0);
+    if (route.name === 'tasbeeh') updateRing();
+    const activeChip = $('.chips .chip.active');
+    if (activeChip) activeChip.scrollIntoView({ inline: 'center', block: 'nearest' });
+    if (deferredInstall) showInstallBtn();
+    onScroll();
+  }
+  function refreshAll() {
+    // تحديث الأجزاء التي تعتمد على الموقع بدون فقدان مكان التمرير
+    const now = new Date();
+    if (route.name === 'home' || route.name === 'prayer') {
+      const hero = $('[data-region="hero"]'); if (hero) hero.innerHTML = prayerHero(route.name === 'prayer');
+      if (route.name === 'prayer') render(false);
+      if (route.name === 'home') {
+        const s = $('[data-region="sunnah"]');
+        if (s) { const tmp = document.createElement('div'); tmp.innerHTML = pages.home(); const ns = $('[data-region="sunnah"]', tmp); if (ns) s.innerHTML = ns.innerHTML; }
+      }
+    }
+    $$('[data-bind="loc"]').forEach(e => e.textContent = locLabel());
+    void now;
+  }
+
+  /* ====================== المؤقّت ====================== */
+  let lastMinute = -1, lastDay = '';
+  function tick() {
+    const now = new Date();
+    const els = $$('[data-countdown]');
+    if (els.length) {
+      const nx = P.next(loc, now);
+      els.forEach(e => e.textContent = fmtCountdown(nx.at - now));
+      if (nx.at - now <= 1000) setTimeout(refreshAll, 1500);
+    }
+    const m = now.getMinutes();
+    if (m !== lastMinute) {
+      const d = P.ymdIn(now, loc.tz); const dk = `${d.y}-${d.m}-${d.d}`;
+      if (lastMinute !== -1 && (dk !== lastDay || m % 5 === 0)) refreshAll();
+      lastMinute = m; lastDay = dk;
+    }
+  }
+
+  /* ====================== نافذة اختيار الموقع ====================== */
+  function openSheet(html) {
+    const sh = $('#sheet'), bd = $('#sheetBackdrop');
+    sh.innerHTML = '<div class="grip"></div>' + html;
+    sh.hidden = false; bd.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => { const f = sh.querySelector('input,button.btn'); f && f.focus({ preventScroll: true }); }, 50);
+  }
+  function closeSheet() { $('#sheet').hidden = true; $('#sheetBackdrop').hidden = true; document.body.style.overflow = ''; }
+
+  function openLocationSheet() {
+    const hint = geoStatus === 'denied'
+      ? `<div class="card" style="box-shadow:none;background:var(--gold-soft);border-color:var(--gold);padding:14px;margin-top:12px"><b>إذن الموقع مرفوض</b>
+         <p class="small" style="margin:4px 0 0">${isIOS ? 'من الإعدادات ← الخصوصية والأمان ← خدمات الموقع ← Safari ← «أثناء الاستخدام»، ثم أعد فتح الصفحة.' : 'اضغط على رمز القفل ' + ICON.lock + ' بجانب الرابط ← الأذونات ← الموقع ← سماح، ثم أعد المحاولة.'}</p></div>`
+      : '';
+    const inAppHint = inApp ? `<p class="small" style="margin:10px 0 0;color:var(--danger)">يبدو أنك فتحت الرابط من داخل تطبيق (واتساب/إنستقرام…). لتحديد الموقع تلقائياً افتحه في ${isIOS ? 'Safari' : 'Chrome'} من قائمة ${ICON.dotsH}.</p>` : '';
+    openSheet(`
+      <h2 id="sheetTitle" class="center">موقعك لأوقات الصلاة</h2>
+      <p class="center small muted" style="margin:4px 0 14px">الحالي: <b>${esc(loc.name)}</b></p>
+      <button class="btn block" data-act="gps">${ICON.gps} استخدم موقع جوالي تلقائياً</button>
+      ${hint}${inAppHint}
+      <div class="divider" style="margin:18px 0 12px">أو اختر مدينتك / محافظتك</div>
+      <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input class="field" id="citySearch" type="search" placeholder="ابحث: جدة، الخرج، صبيا…" aria-label="ابحث عن مدينة"></div>
+      <div class="city-list" id="cityList">${cityButtons('')}</div>`);
+  }
+  const norm = s => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').trim();
+  function cityButtons(q) {
+    const nq = norm(q);
+    const list = window.CITIES.map((c, i) => ({ c, i })).filter(({ c }) => !nq || norm(c.name).includes(nq) || norm(c.name.replace(/^ال/, '')).includes(nq));
+    if (!list.length) return '<p class="center muted small" style="padding:14px">لا توجد نتائج — جرّب «استخدم موقع جوالي».</p>';
+    return list.map(({ c, i }) => `<button data-city="${i}" class="${loc.source === 'manual' && loc.name === c.name ? 'sel' : ''}"><span>${c.name}</span><span class="xs muted">${c.country === 'SA' ? '' : c.country}</span></button>`).join('');
+  }
+
+  function openIntro() {
+    openSheet(`<div class="intro">
+      <h2 id="sheetTitle" style="margin-top:6px">مكتبة صدقة جارية</h2>
+      <p class="muted small" style="margin:8px 0 0">صفحةٌ تذكاريّة للمرحوم<br><b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
+      <ul class="clean">
+        <li>القرآن الكريم وختمة جماعية له</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
+        <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية مأثورة للميت</li><li>التصدّق عنه — صدقة جارية</li>
+      </ul>
+      <button class="btn block" style="margin-top:20px" data-act="close-sheet">ابدأ التصفّح</button>
+    </div>`);
+  }
+
+  /* ====================== التفاعل ====================== */
+  function updateRing() {
+    const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 });
+    const r = $('#ring'); if (!r) return;
+    const frac = st.target ? (st.c % st.target) / st.target : 0;
+    r.style.strokeDashoffset = String(289 * (1 - frac));
+  }
+  function tasbeehTap() {
+    const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 });
+    st.c++; st.total++;
+    let completed = false;
+    if (st.target && st.c >= st.target) { st.rounds++; st.c = 0; completed = true; }
+    store.set('tasbeeh', st);
+    $('#tCount').textContent = N(st.c);
+    $('#tTotal').textContent = N(st.total);
+    $('#tRounds').textContent = N(st.rounds);
+    const b = $('#bead'); b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 90);
+    if (completed) { vibrate([60, 60, 120]); toast('أتممت ' + N(st.target) + ' — تقبّل الله'); } else vibrate(12);
+    updateRing();
+  }
+
+  function dhikrTap(card) {
+    const cat = card.parentElement.dataset.cat, i = +card.dataset.i;
+    const st = adhkarState(cat);
+    if (st.r[i] === 0) return;
+    st.r[i]--; store.set(`adhkar:${cat}`, st);
+    const items = window.ADHKAR[cat].items;
+    $('[data-count]', card).innerHTML = st.r[i] === 0 ? ICON.check : N(st.r[i]);
+    card.setAttribute('aria-label', `ذكر ${i + 1}، المتبقي ${st.r[i]}`);
+    const total = items.reduce((a, x) => a + x.n, 0), left = st.r.reduce((a, b) => a + b, 0);
+    $('[data-bind="adhkar-bar"]').style.width = (1 - left / total) * 100 + '%';
+    $('[data-bind="adhkar-done"]').textContent = N(st.r.filter(x => x === 0).length);
+    if (st.r[i] === 0) {
+      vibrate(40); card.classList.add('done');
+      const next = card.nextElementSibling;
+      if (next && next.classList.contains('dhikr')) setTimeout(() => next.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+    } else vibrate(10);
+    if (left === 0) { const f = $('[data-bind="adhkar-finish"]'); f.hidden = false; setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
+  }
+
+  async function shareSite(text) {
+    const url = location.origin + location.pathname;
+    const data = { title: 'مكتبة ' + S.name, text: text || ('مكتبة ' + S.name + ' رحمه الله — صدقة جارية، اقرأ وادعُ له'), url };
+    if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    copy((text ? text + '\n' : '') + url, 'تم نسخ الرابط');
+  }
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (_) { } ta.remove(); }
+    toast(msg || 'تم النسخ');
+  }
+
+  let compassOn = false;
+  async function enableCompass() {
+    const note = $('#compassNote');
+    const q = P.qibla(loc.lat, loc.lng);
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') { note.textContent = 'لم يُسمح بالوصول للبوصلة.'; return; }
+      }
+    } catch (e) { }
+    if (!('ondeviceorientationabsolute' in window) && !('ondeviceorientation' in window)) { note.textContent = 'جهازك لا يدعم البوصلة — استخدم الدرجة الموضحة.'; return; }
+    if (compassOn) return; compassOn = true;
+    note.textContent = 'أمسك الجوال بشكل أفقي — يصير الإطار أخضر عند اتجاه القبلة.';
+    const handler = e => {
+      let heading = null;
+      if (typeof e.webkitCompassHeading === 'number') heading = e.webkitCompassHeading;
+      else if (e.absolute && e.alpha != null) heading = 360 - e.alpha;
+      if (heading == null) return;
+      const rose = $('#rose'), dial = $('#dial'); if (!rose) return;
+      rose.style.transform = `rotate(${-heading}deg)`;
+      const diff = Math.abs(((q - heading + 540) % 360) - 180);
+      dial.classList.toggle('aligned', diff < 5);
+      if (diff < 5 && !dial.dataset.buzz) { vibrate(30); dial.dataset.buzz = '1'; } else if (diff >= 8) delete dial.dataset.buzz;
+    };
+    window.addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', handler, true);
+  }
+
+  // تثبيت كتطبيق (أندرويد)
+  let deferredInstall = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; showInstallBtn(); });
+  function showInstallBtn() {
+    const a = $('#installArea'); if (!a || !deferredInstall) return;
+    a.innerHTML = '<button class="btn gold-btn" style="margin-top:10px" data-act="install">تثبيت التطبيق الآن</button>';
+  }
+
+  let juzTap = { n: 0, t: 0 }, pressT;
+  document.addEventListener('click', async e => {
+    const t = e.target;
+    const act = t.closest('[data-act]');
+    if (act) {
+      const a = act.dataset.act;
+      if (a === 'loc-sheet') openLocationSheet();
+      else if (a === 'gps') { closeSheet(); requestGPS(true); }
+      else if (a === 'close-sheet') closeSheet();
+      else if (a === 'intro') openIntro();
+      else if (a === 'share') shareSite();
+      else if (a === 'compass') enableCompass();
+      else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; $('#installArea').innerHTML = ''; }
+      else if (a === 'dua-plus') { const c = store.get('duaCount', 0) + 1; store.set('duaCount', c); $('#duaCount').textContent = N(c); vibrate(20); toast('تقبّل الله دعاءك'); }
+      else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
+      else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
+      return;
+    }
+    const city = t.closest('[data-city]');
+    if (city) {
+      const c = window.CITIES[+city.dataset.city];
+      setLoc({ name: c.name, lat: c.lat, lng: c.lng, country: c.country, tz: c.tz, source: 'manual' });
+      closeSheet(); toast('الأوقات الآن حسب ' + c.name); return;
+    }
+    if (t.closest('#bead')) { tasbeehTap(); return; }
+    const tgt = t.closest('[data-target]');
+    if (tgt) { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.target = +tgt.dataset.target; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); return; }
+    const dh = t.closest('.dhikr'); if (dh) { dhikrTap(dh); return; }
+    const juz = t.closest('[data-juz]');
+    if (juz) {
+      const n = +juz.dataset.juz, now = Date.now();
+      if (juzTap.n === n && now - juzTap.t < 350) { clearTimeout(juzTap.timer); toggleJuz(n); juzTap = { n: 0, t: 0 }; return; }
+      juzTap = { n, t: now, timer: setTimeout(() => { window.open('https://quran.com/ar/juz/' + n, '_blank', 'noopener'); }, 360) };
+      return;
+    }
+    const sur = t.closest('[data-surah]'); if (sur) store.set('lastSurah', +sur.dataset.surah);
+    const inst = t.closest('[data-install]');
+    if (inst) { $$('[data-install]').forEach(b => b.classList.toggle('active', b === inst)); $('#installSteps').innerHTML = installSteps(inst.dataset.install); return; }
+    const cp = t.closest('[data-copy]'); if (cp) { copy(window.DUAS[+cp.dataset.copy].t + '\n\n— ' + location.origin + location.pathname, 'تم نسخ الدعاء'); return; }
+    const sd = t.closest('[data-share-dua]'); if (sd) { shareSite(window.DUAS[+sd.dataset.shareDua].t + '\n\nادعُ لـ' + S.name + ' رحمه الله'); return; }
+  });
+  function toggleJuz(n) {
+    let j = store.get('juz', []);
+    j = j.includes(n) ? j.filter(x => x !== n) : j.concat(n);
+    if (j.length === 30) { store.set('khatmat', store.get('khatmat', 0) + 1); j = []; toast('ختمت القرآن له — تقبّل الله'); vibrate([80, 60, 160]); }
+    else vibrate(20);
+    store.set('juz', j); render(false);
+  }
+  // ضغط مطوّل على الجزء
+  document.addEventListener('pointerdown', e => { const j = e.target.closest('[data-juz]'); if (!j) return; pressT = setTimeout(() => { clearTimeout(juzTap.timer); juzTap = { n: 0, t: 0 }; toggleJuz(+j.dataset.juz); }, 550); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(pressT)));
+  document.addEventListener('contextmenu', e => { if (e.target.closest('[data-juz]')) e.preventDefault(); });
+
+  document.addEventListener('input', e => {
+    if (e.target.id === 'citySearch') $('#cityList').innerHTML = cityButtons(e.target.value);
+    if (e.target.id === 'surahSearch') {
+      const q = norm(e.target.value);
+      $$('#surahList .surah').forEach(a => a.hidden = q && !norm(a.dataset.name).includes(q) && String(a.dataset.surah) !== e.target.value.trim());
+    }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'tPhrase') { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.p = +e.target.value; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSheet();
+    if (route.name === 'tasbeeh' && (e.key === ' ' || e.key === 'Enter') && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); tasbeehTap(); }
+    if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.classList.contains('dhikr')) { e.preventDefault(); dhikrTap(document.activeElement); }
+  });
+  $('#sheetBackdrop').addEventListener('click', closeSheet);
+  $('#backBtn').addEventListener('click', () => { if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back(); else location.hash = '#/'; });
+
+  // الوضع الليلي
+  const themeSaved = store.get('theme', null);
+  if (themeSaved) document.documentElement.dataset.theme = themeSaved;
+  $('#themeBtn').addEventListener('click', () => {
+    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    const next = dark ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next; store.set('theme', next);
+  });
+  function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').textContent = window.scrollY > 180 ? 'مكتبة ' + S.name : ''; }
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  window.addEventListener('hashchange', () => render(true));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); if (loc.source === 'gps' && Date.now() - (loc.ts || 0) > 30 * 60000) requestGPS(false); } });
+
+  // التشغيل
+  render(true);
+  setInterval(tick, 1000);
+  initLocation();
+  if (!store.get('introSeen', false)) { openIntro(); store.set('introSeen', true); }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+})();
