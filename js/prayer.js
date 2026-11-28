@@ -121,7 +121,7 @@
     if (now < todayFajr) { start = forDay(loc, new Date(now.getTime() - DAY)).maghrib; end = todayFajr; }
     const len = end - start;
     const r = ms => new Date(Math.round(ms / 60000) * 60000);
-    return { midnight: r(start.getTime() + len / 2), lastThird: r(start.getTime() + len * 2 / 3) };
+    return { midnight: r(start.getTime() + len / 2), lastThird: r(start.getTime() + len * 2 / 3), end };
   }
 
   /* اتجاه القبلة بالدرجات من الشمال */

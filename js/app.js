@@ -320,12 +320,15 @@
   }
   function nightRows(now) {
     const n = P.night(loc, now);
-    const row = (icon, name, at) => `
-      <div class="time-row ${at <= now ? 'passed' : ''}">
-        <span class="name">${ICON[icon]}${name}</span>
+    // منتصف الليل لحظة: يبهت بعد مروره. الثلث الأخير فترة تمتد لأذان الفجر: يظهر «الآن» طوالها
+    const lastThirdNow = now >= n.lastThird && now < n.end;
+    const row = (icon, name, at, state) => `
+      <div class="time-row ${state}">
+        <span class="name">${ICON[icon]}${name}${state === 'next' ? '<span class="badge">الآن</span>' : ''}</span>
         <span class="t">${fmtTime(at, loc.tz)}</span>
       </div>`;
-    return row('moon', 'منتصف الليل', n.midnight) + row('stars', 'الثلث الأخير من الليل', n.lastThird);
+    return row('moon', 'منتصف الليل', n.midnight, n.midnight <= now ? 'passed' : '')
+      + row('stars', 'الثلث الأخير من الليل', n.lastThird, lastThirdNow ? 'next' : n.end <= now ? 'passed' : '');
   }
 
   pages.quran = () => {
