@@ -1,5 +1,5 @@
 /* يجعل الموقع يعمل بدون إنترنت بعد أول زيارة */
-const CACHE = 'library-v15';
+const CACHE = 'library-v16';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/prayer.js', 'js/app.js', 'js/card.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon-180.png', 'icons/favicon-64.png'];
 
 self.addEventListener('install', e => {
@@ -21,4 +21,37 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(e.request).then(r => r || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined)))
   );
+});
+
+/* ===== تنبيهات الأذان والأذكار ===== */
+self.addEventListener('push', e => {
+  let msg = {};
+  try { msg = e.data ? e.data.json() : {}; } catch (err) { msg = { title: 'مكتبة عبدالعزيز موسى البحر', body: e.data ? e.data.text() : '' }; }
+  const title = msg.title || 'مكتبة عبدالعزيز موسى البحر';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: msg.body || '',
+    icon: 'icons/icon-192.png',
+    badge: 'icons/icon-192.png',
+    tag: msg.tag || 'library',
+    lang: 'ar',
+    dir: 'rtl',
+    renotify: true,
+    data: { url: msg.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (w.url.startsWith(self.registration.scope) && 'focus' in w) {
+        if (new URL(url).origin === self.location.origin) { try { await w.navigate(url); } catch (err) { } }
+        else { return clients.openWindow(url); }
+        return w.focus();
+      }
+    }
+    return clients.openWindow(url);
+  })());
 });

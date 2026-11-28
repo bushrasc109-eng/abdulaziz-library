@@ -40,6 +40,7 @@
     iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
     orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
     image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
     download: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
     whatsapp: '<svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-.8.8a4 4 0 0 1-2.3-2.3l.8-.8-1-2z"/></svg>'
@@ -55,7 +56,7 @@
   const inApp = /FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|musical_ly|Twitter|WhatsApp|LinkedIn/i.test(navigator.userAgent);
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-  function setLoc(l) { loc = l; store.set('loc', l); refreshAll(); }
+  function setLoc(l) { loc = l; store.set('loc', l); refreshAll(); if (notifyState().on) syncNotifySoon(); }
 
   function nearestCity(lat, lng) {
     let best = null, bd = Infinity;
@@ -197,6 +198,7 @@
       <div class="dates"><span>${esc(h.text)}</span><span>•</span><span>${fmtGreg(now, loc.tz)}</span></div>
       ${full ? '' : `<div class="mini-times">${shown.map(k => `<div class="${nx.key === k ? 'now' : ''}">${P.NAMES[k]}<b class="num">${fmtTime(t[k], loc.tz).replace(/\s?[صم]$/, '')}</b></div>`).join('')}</div>`}
       ${geoNoteHTML()}
+      <button class="notify-btn ${notifyState().on ? 'on' : ''}" data-act="notify-sheet">${ICON.bell}<span>${notifyState().on ? 'تنبيهات الأذان مفعّلة — تعديل' : 'فعّل تنبيهات الأذان'}</span></button>
     </section>`;
   }
 
@@ -467,6 +469,98 @@
       </article>` : '').join('');
   };
 
+  /* ====================== تنبيهات الأذان والأذكار ====================== */
+  const NOTIFY_DEFAULT = { prayers: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'], offsets: [0], morning: true, evening: true, kahf: true, night: false };
+  function notifyState() { const s = store.get('notify', {}); return { on: !!s.on, prefs: Object.assign({}, NOTIFY_DEFAULT, s.prefs || {}) }; }
+  function setNotifyState(s) { store.set('notify', s); }
+  const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  function b64ToBytes(b64) { const p = '='.repeat((4 - b64.length % 4) % 4); const s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, c => c.charCodeAt(0)); }
+  async function pushApi(path, body) {
+    const r = await fetch(S.pushApi.replace(/\/$/, '') + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('api ' + r.status);
+    return r.json();
+  }
+  async function getRegistration() {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) reg = await navigator.serviceWorker.register('sw.js');
+    return navigator.serviceWorker.ready;
+  }
+  async function currentSub() { try { const reg = await navigator.serviceWorker.getRegistration(); return reg ? reg.pushManager.getSubscription() : null; } catch (e) { return null; } }
+  async function syncNotify() {
+    const st = notifyState(); if (!st.on || !S.pushApi) return;
+    const reg = await getRegistration();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(S.vapidPublicKey) });
+    await pushApi('/subscribe', { sub: sub.toJSON(), loc: { lat: loc.lat, lng: loc.lng, tz: loc.tz, country: loc.country || '', name: loc.name || '' }, prefs: st.prefs });
+  }
+  let syncT;
+  function syncNotifySoon() { clearTimeout(syncT); syncT = setTimeout(() => syncNotify().catch(() => toast('تعذّر حفظ إعدادات التنبيه — تحقق من الإنترنت')), 600); }
+  function updateNotifyPrefs(fn) {
+    const st = notifyState(); fn(st.prefs); setNotifyState(st);
+    renderNotifySheet();
+    if (st.on) syncNotifySoon();
+  }
+  let notifyBusy = false;
+  async function toggleNotify() {
+    if (notifyBusy) return;
+    const st = notifyState();
+    notifyBusy = true; renderNotifySheet();
+    try {
+      if (!st.on) {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { toast('لم يُسمح بالإشعارات — فعّلها من إعدادات الجوال'); return; }
+        st.on = true; setNotifyState(st);
+        await syncNotify();
+        toast('تم تفعيل التنبيهات');
+      } else {
+        const sub = await currentSub();
+        if (sub) { try { await pushApi('/unsubscribe', { endpoint: sub.endpoint }); } catch (e) { } try { await sub.unsubscribe(); } catch (e) { } }
+        st.on = false; setNotifyState(st);
+        toast('تم إيقاف التنبيهات');
+      }
+    } catch (e) {
+      st.on = false; setNotifyState(st);
+      toast('تعذّر تفعيل التنبيهات — حاول مرة أخرى');
+    } finally { notifyBusy = false; renderNotifySheet(); refreshAll(); }
+  }
+  async function testNotify() {
+    const sub = await currentSub(); if (!sub) return;
+    try { const r = await pushApi('/test', { endpoint: sub.endpoint }); toast(r.ok ? 'أُرسل تنبيه تجريبي — سيصلك خلال ثوانٍ' : 'تعذّر إرسال التنبيه التجريبي'); }
+    catch (e) { toast('تعذّر إرسال التنبيه التجريبي'); }
+  }
+  function notifySheetHTML() {
+    const st = notifyState(), p = st.prefs;
+    const head = `<h2 id="sheetTitle" class="center">تنبيهات الأذان والأذكار</h2>
+      <p class="center muted small" style="margin:4px 0 14px">تصلك في وقتها حتى لو كان الموقع مغلقاً — حسب موقعك: <b>${esc(loc.name)}</b></p>`;
+    if (!pushSupported()) return head + `<div class="notify-msg">${isIOS ? 'جهازك أو متصفحك لا يدعم الإشعارات. حدّث نظام الآيفون (iOS 16.4 أو أحدث) ثم أضف الموقع للشاشة الرئيسية.' : 'متصفحك لا يدعم الإشعارات. جرّب متصفح Chrome.'}</div>`;
+    if (isIOS && !isStandalone()) return head + `<div class="notify-msg"><b>خطوة واحدة قبل التفعيل</b><br>في الآيفون تعمل التنبيهات بعد إضافة الموقع للشاشة الرئيسية:
+      <ol class="install-steps">${installSteps('ios')}</ol>ثم افتح الموقع من الأيقونة الجديدة وفعّل التنبيهات من هنا.</div>`;
+    if (!S.pushApi) return head + `<div class="notify-msg">خدمة التنبيهات قيد التجهيز، وستعمل قريباً بإذن الله.</div>`;
+    const denied = 'Notification' in window && Notification.permission === 'denied';
+    const chip = (attr, val, on, label) => `<button class="chip ${on ? 'active' : ''}" ${attr}="${val}" aria-pressed="${on}">${label}</button>`;
+    const sw = (key, label, sub) => `<div class="notify-row"><span><b>${label}</b>${sub ? `<span class="small muted" style="display:block">${sub}</span>` : ''}</span><button class="switch" role="switch" aria-checked="${!!p[key]}" aria-label="${label}" data-notify-extra="${key}"></button></div>`;
+    return head + `
+      <div class="notify-row main"><span><b>تفعيل التنبيهات</b><span class="small muted" style="display:block">${st.on ? 'مفعّلة على هذا الجهاز' : 'متوقفة'}</span></span>
+        <button class="switch" role="switch" aria-checked="${st.on}" aria-label="تفعيل التنبيهات" data-act="notify-toggle" ${notifyBusy ? 'disabled' : ''}></button></div>
+      ${denied ? '<div class="notify-msg">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح أو الجوال ثم ارجع هنا.</div>' : ''}
+      <div class="${st.on ? '' : 'notify-off'}">
+        <h3 class="notify-h">متى ينبهك؟</h3>
+        <div class="chips wrap">${chip('data-notify-offset', -5, p.offsets.includes(-5), 'قبل الأذان بـ ٥ دقائق')}${chip('data-notify-offset', 0, p.offsets.includes(0), 'مع الأذان')}${chip('data-notify-offset', 10, p.offsets.includes(10), 'بعد الأذان بـ ١٠ دقائق')}</div>
+        <p class="xs muted" style="margin:6px 0 0">تقدر تختار أكثر من وقت.</p>
+        <h3 class="notify-h">الصلوات</h3>
+        <div class="chips wrap">${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(k => chip('data-notify-prayer', k, p.prayers.includes(k), P.NAMES[k])).join('')}</div>
+        <h3 class="notify-h">تذكيرات أخرى</h3>
+        ${sw('morning', 'أذكار الصباح', 'بعد الفجر بنصف ساعة')}
+        ${sw('evening', 'أذكار المساء', 'بعد العصر بنصف ساعة')}
+        ${sw('kahf', 'سورة الكهف', 'صباح كل جمعة')}
+        ${sw('night', 'الثلث الأخير من الليل', 'عند دخول وقته')}
+        ${st.on ? `<button class="btn ghost block" style="margin-top:16px" data-act="notify-test">${ICON.bell} أرسل تنبيهاً تجريبياً</button>` : ''}
+      </div>`;
+  }
+  function renderNotifySheet() { const sh = $('#sheet'); if (sh && !sh.hidden && sh.dataset.kind === 'notify') { const y = sh.scrollTop; sh.innerHTML = '<div class="grip"></div>' + notifySheetHTML(); sh.scrollTop = y; } }
+  function openNotifySheet() { openSheet(notifySheetHTML()); $('#sheet').dataset.kind = 'notify'; }
+
   /* ====================== شارك كصورة ====================== */
   const CARD_KINDS = {
     dua: { label: 'دعاء', tab: 'دعاء', list: () => window.DUAS },
@@ -602,7 +696,7 @@
     document.body.style.overflow = 'hidden';
     setTimeout(() => { const f = sh.querySelector('input,button.btn'); f && f.focus({ preventScroll: true }); }, 50);
   }
-  function closeSheet() { $('#sheet').hidden = true; $('#sheetBackdrop').hidden = true; document.body.style.overflow = ''; }
+  function closeSheet() { delete $('#sheet').dataset.kind; $('#sheet').hidden = true; $('#sheetBackdrop').hidden = true; document.body.style.overflow = ''; }
 
   function openLocationSheet() {
     const hint = geoStatus === 'denied'
@@ -745,6 +839,9 @@
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
       else if (a === 'card-share') shareCardImage();
+      else if (a === 'notify-sheet') openNotifySheet();
+      else if (a === 'notify-toggle') toggleNotify();
+      else if (a === 'notify-test') testNotify();
       else if (a === 'card-save') cardBlob().then(b => b && saveBlob(b));
       else if (a === 'focus-toggle') { store.set('adhkarFocus', !focusOn()); render(false); }
       else if (a === 'khatma-reset') {
@@ -758,6 +855,9 @@
       else if (a === 'khatma-reset-confirm') { store.set('juz', []); closeSheet(); render(false); toast('بدأت ختمة جديدة'); }
       return;
     }
+    const no = t.closest('[data-notify-offset]'); if (no) { updateNotifyPrefs(p => { const o = +no.dataset.notifyOffset; p.offsets = p.offsets.includes(o) ? p.offsets.filter(x => x !== o) : p.offsets.concat(o); if (!p.offsets.length) p.offsets = [0]; }); return; }
+    const np = t.closest('[data-notify-prayer]'); if (np) { updateNotifyPrefs(p => { const k = np.dataset.notifyPrayer; p.prayers = p.prayers.includes(k) ? p.prayers.filter(x => x !== k) : p.prayers.concat(k); }); return; }
+    const nx = t.closest('[data-notify-extra]'); if (nx) { updateNotifyPrefs(p => { const k = nx.dataset.notifyExtra; p[k] = !p[k]; }); return; }
     const ck = t.closest('[data-card-kind]'); if (ck) { const k = ck.dataset.cardKind; setCard({ kind: k, i: k === 'dua' ? Math.max(0, window.DUAS.findIndex(d => d.t.startsWith('اللهم اجعل قبره روضةً'))) : 0 }); return; }
     const cb = t.closest('[data-card-bg]'); if (cb) { setCard({ bg: cb.dataset.cardBg }); return; }
     const cs = t.closest('[data-card-size]'); if (cs) { setCard({ size: cs.dataset.cardSize }); return; }
@@ -870,5 +970,5 @@
   setInterval(tick, 1000);
   initLocation();
   if (!store.get('introSeen', false)) { openIntro(); store.set('introSeen', true); }
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => { });
 })();

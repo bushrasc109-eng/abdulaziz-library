@@ -421,3 +421,15 @@ select.field, input.field {
 .dua .acts .act-link { height: 44px; border-radius: 999px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; color: var(--primary); border: 1px solid var(--border); text-decoration: none; }
 .dua .acts .act-link svg { width: 18px; height: 18px; }
 .dua .acts { flex-wrap: wrap; justify-content: flex-end; }
+
+/* تنبيهات الأذان */
+.notify-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; margin-top: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.1); color: #fbf6ec; font-size: 16px; font-weight: 600; }
+.notify-btn svg { width: 22px; height: 22px; }
+.notify-btn.on { background: rgba(143,214,202,.18); border-color: rgba(143,214,202,.45); color: var(--on-sea-accent); }
+.notify-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.notify-row.main { padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-2); }
+.notify-h { font-size: 18px; margin: 18px 0 8px; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; }
+.notify-off { opacity: .45; pointer-events: none; }
+.notify-msg { background: var(--gold-soft); border: 1px solid var(--gold); border-radius: 14px; padding: 14px; font-size: 15.5px; line-height: 1.9; margin-top: 10px; }
+.switch[disabled] { opacity: .5; }

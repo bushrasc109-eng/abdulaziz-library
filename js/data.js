@@ -4,7 +4,10 @@ window.SITE = {
   nameWithFather: 'عبدالعزيز بن موسى',
   donateUrl: 'https://ehsan.sa/donationcampaign/details/2505395',
   donateLabel: 'منصة إحسان',
-  ayah: '﴿وَجَزَاهُم بِمَا صَبَرُوا جَنَّةً وَحَرِيرًا﴾'
+  ayah: '﴿وَجَزَاهُم بِمَا صَبَرُوا جَنَّةً وَحَرِيرًا﴾',
+  /* خادم التنبيهات (Cloudflare Worker) والمفتاح العام للإشعارات */
+  pushApi: 'https://abdulaziz-push.abdulaziz-push.workers.dev',
+  vapidPublicKey: 'BDXE5DXPm_tPUep05NN9IKnYtUulC0LqDGOw9KLE8UT_vX64iCsh5maMflDKKKr1OYdot6_degaKeEG04tv40LI'
 };
 
 /* المدن — تُستخدم لاختيار المدينة يدوياً، ولمعرفة اسم المدينة الأقرب لموقع الجوال بدون إنترنت */
