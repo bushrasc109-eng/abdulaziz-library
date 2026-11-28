@@ -314,3 +314,6 @@ select.field, input.field {
 
 .adhkar-note { margin: 10px 0 8px; padding: 10px 14px; border-radius: 14px; background: var(--gold-soft); color: var(--text); }
 .hero { padding-top: 18px; }
+
+.dua-group { margin-top: 26px; font-size: 21px; }
+.surah small:empty { display: none; }

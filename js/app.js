@@ -399,14 +399,21 @@
         <div><b>دعوتَ له</b><div class="small muted"><span class="num" id="duaCount">${N(count)}</span> مرة من هذا الجهاز</div></div>
         <button class="btn heart-btn" data-act="dua-plus">${ICON.heart} دعوتُ له</button>
       </section>
-      ${window.DUAS.map((d, i) => `
+      <h3 class="dua-group">من القرآن والسنة</h3>
+      ${duaCards(d => !d.g)}
+      <h3 class="dua-group">أدعية عامة</h3>
+      <p class="small muted" style="margin:-6px 0 0">أدعية صحيحة المعنى يُدعى بها للميت، وليست أحاديث بلفظها.</p>
+      ${duaCards(d => d.g)}
+    </div>`;
+  };
+  function duaCards(filter) {
+    return window.DUAS.map((d, i) => filter(d) ? `
       <article class="card dua">
         <p class="text">${esc(d.t)}</p>
         <div class="meta"><span class="src">${d.s ? esc(d.s) : ''}</span>
           <span class="acts"><button data-copy="${i}" aria-label="نسخ الدعاء">${ICON.copy}</button><button data-share-dua="${i}" aria-label="مشاركة الدعاء">${ICON.share}</button></span>
         </div>
-      </article>`).join('')}
-    </div>`;
+      </article>` : '').join('');
   };
 
   /* ====================== التوجيه ====================== */
@@ -506,7 +513,7 @@
       <p class="muted small" style="margin:8px 0 0">صفحةٌ تذكاريّة للمرحوم<br><b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
       <ul class="clean">
         <li>القرآن الكريم وختمة جماعية له</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
-        <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية مأثورة للميت</li><li>التصدّق عنه — صدقة جارية</li>
+        <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية للميت من السنة وغيرها</li><li>التصدّق عنه — صدقة جارية</li>
       </ul>
       <button class="btn block" style="margin-top:20px" data-act="close-sheet">ابدأ التصفّح</button>
     </div>`);
