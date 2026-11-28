@@ -331,7 +331,7 @@
   pages.quran = () => {
     const juz = store.get('juz', []), khatmat = store.get('khatmat', 0), last = store.get('lastSurah', null);
     return `
-    <div class="page-head"><h2>القرآن الكريم</h2><p class="muted small">اقرأ وأهدِ الأجر له</p><span class="ext-note">تُفتح السور في موقع quran.com</span></div>
+    <div class="page-head"><h2>القرآن الكريم</h2></div>
     <div class="stack">
       ${last ? `<a class="feature-link" href="https://quran.com/ar/${last}" target="_blank" rel="noopener" data-surah="${last}">${ICON.book}<span><h3>أكمل القراءة</h3><p>سورة ${window.SURAHS[last - 1]}</p></span>${ICON.chev}</a>` : ''}
       <section>
