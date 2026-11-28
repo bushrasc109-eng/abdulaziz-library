@@ -40,6 +40,8 @@
     iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
     orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
+    download: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
     whatsapp: '<svg viewBox="0 0 24 24"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-.8.8a4 4 0 0 1-2.3-2.3l.8-.8-1-2z"/></svg>'
   };
   const PRAYER_ICON = { fajr: 'stars', sunrise: 'sunrise', dhuhr: 'sun', asr: 'sun', maghrib: 'sunset', isha: 'moon' };
@@ -206,6 +208,7 @@
       <h2>شارك الصفحة</h2>
       <p class="muted small">الدالّ على الخير كفاعله — شارك الصفحة لتعمّ الفائدة.</p>
       <div class="share-btns">
+        <a class="btn gold-btn" href="#/card">${ICON.image} شارك كصورة</a>
         <button class="btn" data-act="share">${ICON.share} مشاركة</button>
         <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('مكتبة ' + S.name + ' رحمه الله\nصدقة جارية: علمٌ يُنتفع به، وأجرٌ نرجو أن يمتدّ إليه.\n' + location.origin + location.pathname)}">${ICON.whatsapp} واتساب</a>
       </div>
@@ -459,13 +462,80 @@
       <article class="card dua">
         <p class="text">${esc(d.t)}</p>
         <div class="meta"><span class="src">${d.s ? esc(d.s) : ''}</span>
-          <span class="acts"><button data-copy="${i}" aria-label="نسخ الدعاء">${ICON.copy}<span>نسخ</span></button><button data-share-dua="${i}" aria-label="مشاركة الدعاء">${ICON.share}<span>مشاركة</span></button></span>
+          <span class="acts"><button data-copy="${i}" aria-label="نسخ الدعاء">${ICON.copy}<span>نسخ</span></button><button data-share-dua="${i}" aria-label="مشاركة الدعاء">${ICON.share}<span>مشاركة</span></button><a href="#/card?t=dua&i=${i}" class="act-link" aria-label="مشاركة الدعاء كصورة">${ICON.image}<span>صورة</span></a></span>
         </div>
       </article>` : '').join('');
   };
 
+  /* ====================== شارك كصورة ====================== */
+  const CARD_KINDS = {
+    dua: { label: 'دعاء', tab: 'دعاء', list: () => window.DUAS },
+    ayah: { label: 'قال الله تعالى', tab: 'آية', list: () => window.CARD_AYAT },
+    salawat: { label: 'صلّوا على النبي ﷺ', tab: 'الصلاة على النبي ﷺ', list: () => window.CARD_SALAWAT }
+  };
+  function cardState() {
+    const st = Object.assign({ kind: 'dua', i: window.DUAS.findIndex(d => d.t.startsWith('اللهم اجعل قبره روضةً')), bg: 'navy', size: 'story' }, store.get('card', {}));
+    if (!CARD_KINDS[st.kind]) st.kind = 'dua';
+    const list = CARD_KINDS[st.kind].list();
+    if (!(st.i >= 0 && st.i < list.length)) st.i = 0;
+    return st;
+  }
+  const shortText = t => { const c = t.replace(/[﴿﴾]/g, ''); return c.length > 60 ? c.slice(0, 60) + '…' : c; };
+  pages.card = (params) => {
+    if (params.t && CARD_KINDS[params.t]) { const st = cardState(); st.kind = params.t; st.i = +params.i || 0; store.set('card', st); }
+    const st = cardState(), list = CARD_KINDS[st.kind].list();
+    return `
+    <div class="page-head"><h2>شارك كصورة</h2><p class="muted small">اختر النص والخلفية، ثم شاركها في الحالة أو الستوري</p></div>
+    <div class="card-preview"><canvas id="cardCanvas" aria-label="معاينة البطاقة" role="img"></canvas></div>
+    <div class="stack" style="margin-top:18px">
+      <div class="chips" role="tablist" aria-label="نوع النص">${Object.entries(CARD_KINDS).map(([k, v]) => `<button class="chip ${k === st.kind ? 'active' : ''}" data-card-kind="${k}">${v.tab}</button>`).join('')}</div>
+      <select class="field" id="cardText" aria-label="النص">${list.map((d, i) => `<option value="${i}" ${i === st.i ? 'selected' : ''}>${esc(shortText(d.t))}</option>`).join('')}</select>
+      <div>
+        <p class="small muted" style="margin:0 0 8px">الخلفية</p>
+        <div class="bg-swatches">${window.CardMaker.BGS.map(b => `<button class="swatch ${b.id === st.bg ? 'active' : ''}" data-card-bg="${b.id}" style="background:linear-gradient(160deg, ${b.g[0]}, ${b.g[1]})" aria-label="خلفية ${b.name}"><span>${b.name}</span></button>`).join('')}</div>
+      </div>
+      <div class="chips" aria-label="المقاس">
+        <button class="chip ${st.size === 'story' ? 'active' : ''}" data-card-size="story">ستوري وحالة</button>
+        <button class="chip ${st.size === 'square' ? 'active' : ''}" data-card-size="square">مربّع</button>
+      </div>
+      <div class="share-btns" style="margin-top:4px">
+        <button class="btn gold-btn" data-act="card-share">${ICON.share} مشاركة الصورة</button>
+        <button class="btn ghost" data-act="card-save">${ICON.download} حفظ الصورة</button>
+      </div>
+    </div>`;
+  };
+  async function drawCard() {
+    const c = $('#cardCanvas'); if (!c) return;
+    const st = cardState(), item = CARD_KINDS[st.kind].list()[st.i];
+    await window.CardMaker.ready();
+    const quran = st.kind === 'ayah' || !!item.q || /^﴿/.test(item.t);
+    window.CardMaker.draw(c, {
+      kind: st.kind, label: CARD_KINDS[st.kind].label,
+      text: item.t.replace(/[﴿﴾]/g, '').trim(), quran,
+      source: item.s || '', bg: st.bg, size: st.size,
+      name: S.name, url: (location.host + location.pathname).replace(/\/$/, '')
+    });
+  }
+  function setCard(patch) { store.set('card', Object.assign(cardState(), patch)); render(false); }
+  function cardBlob() { return new Promise(r => $('#cardCanvas').toBlob(r, 'image/png')); }
+  function saveBlob(blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'صدقة-جارية.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(isIOS ? 'إذا فُتحت الصورة: اضغط عليها مطوّلاً ثم «حفظ في الصور»' : 'تم حفظ الصورة');
+  }
+  async function shareCardImage() {
+    const blob = await cardBlob(); if (!blob) return;
+    const file = new File([blob], 'صدقة-جارية.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    saveBlob(blob);
+  }
+
   /* ====================== التوجيه ====================== */
-  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له' };
+  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة' };
   let route = { name: 'home', params: {} };
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
@@ -484,6 +554,7 @@
     document.title = (TITLES[route.name] ? TITLES[route.name] + ' — ' : '') + 'مكتبة ' + S.name;
     if (scrollTop) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (route.name === 'tasbeeh') updateRing();
+    if (route.name === 'card') drawCard();
     // إظهار التصنيف المختار داخل شريطه أفقياً فقط — بدون تحريك الصفحة
     $$('.chips').forEach(row => { const c = $('.chip.active', row); if (c && row.scrollWidth > row.clientWidth) row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; });
     if (deferredInstall) showInstallBtn();
@@ -673,6 +744,8 @@
       else if (a === 'dua-plus') { const c = store.get('duaCount', 0) + 1; store.set('duaCount', c); $('#duaCount').textContent = N(c); vibrate(20); toast('تقبّل الله دعاءك'); }
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
+      else if (a === 'card-share') shareCardImage();
+      else if (a === 'card-save') cardBlob().then(b => b && saveBlob(b));
       else if (a === 'focus-toggle') { store.set('adhkarFocus', !focusOn()); render(false); }
       else if (a === 'khatma-reset') {
         openSheet(`<h2 id="sheetTitle" class="center">ابدأ ختمة جديدة؟</h2>
@@ -685,6 +758,9 @@
       else if (a === 'khatma-reset-confirm') { store.set('juz', []); closeSheet(); render(false); toast('بدأت ختمة جديدة'); }
       return;
     }
+    const ck = t.closest('[data-card-kind]'); if (ck) { const k = ck.dataset.cardKind; setCard({ kind: k, i: k === 'dua' ? Math.max(0, window.DUAS.findIndex(d => d.t.startsWith('اللهم اجعل قبره روضةً'))) : 0 }); return; }
+    const cb = t.closest('[data-card-bg]'); if (cb) { setCard({ bg: cb.dataset.cardBg }); return; }
+    const cs = t.closest('[data-card-size]'); if (cs) { setCard({ size: cs.dataset.cardSize }); return; }
     const city = t.closest('[data-city]');
     if (city) {
       const c = window.CITIES[+city.dataset.city];
@@ -731,6 +807,7 @@
     }
   });
   document.addEventListener('change', e => {
+    if (e.target.id === 'cardText') { setCard({ i: +e.target.value }); return; }
     if (e.target.id === 'tPhrase') { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.p = +e.target.value; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
   });
   document.addEventListener('keydown', e => {

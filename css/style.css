@@ -409,3 +409,15 @@ select.field, input.field {
 .font-pop button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-2); color: var(--primary); font-size: 26px; font-weight: 700; line-height: 1; }
 .font-pop button:disabled { opacity: .35; }
 .font-pop span { min-width: 74px; text-align: center; font-size: 15px; font-weight: 600; }
+
+/* شارك كصورة */
+.card-preview { display: flex; justify-content: center; }
+.card-preview canvas { width: auto; height: auto; max-width: 100%; max-height: 62dvh; border-radius: 18px; box-shadow: 0 18px 40px -18px rgba(10, 25, 45, .55); background: var(--bg-2); }
+.bg-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.swatch { aspect-ratio: 1; border-radius: 14px; border: 2px solid var(--border); position: relative; padding: 0; min-height: 48px; }
+.swatch span { position: absolute; inset-inline: 0; bottom: -22px; font-size: 12.5px; color: var(--muted); }
+.swatch.active { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent); }
+.bg-swatches { margin-bottom: 18px; }
+.dua .acts .act-link { height: 44px; border-radius: 999px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; color: var(--primary); border: 1px solid var(--border); text-decoration: none; }
+.dua .acts .act-link svg { width: 18px; height: 18px; }
+.dua .acts { flex-wrap: wrap; justify-content: flex-end; }
