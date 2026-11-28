@@ -536,9 +536,9 @@
   function openIntro() {
     openSheet(`<div class="intro">
       <h2 id="sheetTitle" style="margin-top:6px">مكتبة صدقة جارية</h2>
-      <p class="muted small" style="margin:8px 0 0">صفحةٌ تذكاريّة للمرحوم<br><b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
+      <p class="muted small" style="margin:8px 0 0">صفحةٌ تذكاريّة للشيخ<br><b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
       <ul class="clean">
-        <li>القرآن الكريم وختمة</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
+        <li>القرآن الكريم وختمُه</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
         <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية للميت من السنة وغيرها</li><li>التصدّق عنه — صدقة جارية</li>
       </ul>
       <button class="btn block" style="margin-top:20px" data-act="close-sheet">ابدأ التصفّح</button>
