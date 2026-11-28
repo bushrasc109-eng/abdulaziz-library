@@ -51,6 +51,13 @@
 
   <main id="main" class="wrap" tabindex="-1"></main>
 
+  <div class="mini-player" id="miniPlayer" hidden>
+    <button class="mini-play" data-act="player-toggle" aria-label="تشغيل أو إيقاف"></button>
+    <a class="mini-title" href="#/adhkar?c=ruqyah"><b>الرقية الشرعية</b><span data-player-cur>٠٠:٠٠</span></a>
+    <button class="mini-close" data-act="player-close" aria-label="إيقاف وإغلاق">×</button>
+    <i class="mini-progress" data-player-bar></i>
+  </div>
+
   <nav class="tabbar" aria-label="التنقل الرئيسي">
     <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
     <a href="#/prayer" data-tab="prayer"><svg viewBox="0 0 24 24"><path d="M12 2c2 3 5 4 5 8v1H7v-1c0-4 3-5 5-8zM5 11h14v10H5zM10 21v-4a2 2 0 0 1 4 0v4"/></svg><span>الصلاة</span></a>

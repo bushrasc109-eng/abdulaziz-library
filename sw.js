@@ -1,5 +1,5 @@
 /* يجعل الموقع يعمل بدون إنترنت بعد أول زيارة */
-const CACHE = 'library-v20';
+const CACHE = 'library-v21';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/prayer.js', 'js/app.js', 'js/card.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon-180.png', 'icons/favicon-64.png'];
 
 self.addEventListener('install', e => {
@@ -14,6 +14,8 @@ self.addEventListener('fetch', e => {
   const sameOrigin = url.origin === location.origin;
   const isFont = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!sameOrigin && !isFont) return;
+  // الصوتيات تُترك للمتصفح مباشرة (طلبات جزئية Range) — أضمن للتشغيل في الآيفون
+  if (e.request.headers.has('range') || /\.(m4a|mp3|mp4)$/i.test(url.pathname)) return;
   // الشبكة أولاً (لتصل التحديثات)، ثم النسخة المحفوظة عند انقطاع الإنترنت
   e.respondWith(
     fetch(e.request).then(res => {

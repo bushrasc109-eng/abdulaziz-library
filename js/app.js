@@ -40,6 +40,8 @@
     iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
     orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>',
     radio: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9l10-5"/><circle cx="15.5" cy="15" r="2.5"/><path d="M6.5 13h4M6.5 17h4"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
     image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
@@ -410,6 +412,7 @@
     <div class="page-head"><h2>الأذكار</h2><p class="muted small">اضغط على الذكر للعدّ — يُحفظ تقدّمك لليوم</p></div>
     <div class="chips" role="tablist">${Object.entries(window.ADHKAR).map(([k, v]) => `<a role="tab" aria-selected="${k === cat}" class="chip ${k === cat ? 'active' : ''}" href="#/adhkar?c=${k}">${v.label}</a>`).join('')}</div>
     <div class="row between" style="margin:12px 0 6px"><span class="small muted"><span data-bind="adhkar-done">${N(items.filter((_, i) => st.r[i] === 0).length)}</span> من ${N(items.length)}</span><button class="link-btn" data-act="adhkar-reset" data-cat="${cat}">${'إعادة'}</button></div>
+    ${cat === 'ruqyah' ? playerCardHTML() : ''}
     ${window.ADHKAR[cat].note ? `<p class="adhkar-note small">${window.ADHKAR[cat].note}</p>` : ''}
     <div class="progress"><i data-bind="adhkar-bar" style="width:${(1 - left / total) * 100}%"></i></div>
     <div class="focus-toggle"><span><b>عرض ذكر واحد بخط كبير</b><span class="small muted" style="display:block">ينتقل تلقائياً للذكر التالي</span></span><button class="switch" role="switch" aria-checked="${focusOn()}" aria-label="عرض ذكر واحد" data-act="focus-toggle"></button></div>
@@ -470,6 +473,63 @@
         </div>
       </article>` : '').join('');
   };
+
+  /* ====================== مشغّل الرقية الشرعية (يستمر بين الصفحات وفي الخلفية) ====================== */
+  const player = { a: null, closed: false };
+  const fmtDur = s => { s = Math.max(0, Math.floor(s || 0)); const p = n => N(n).padStart(2, '٠'); return `${p(Math.floor(s / 60))}:${p(s % 60)}`; };
+  function audioEl() {
+    if (player.a) return player.a;
+    const a = new Audio(); a.preload = 'none'; a.src = S.ruqyahAudio;
+    ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata', 'waiting', 'playing'].forEach(ev => a.addEventListener(ev, updatePlayerUI));
+    a.addEventListener('ended', () => { a.currentTime = 0; });
+    player.a = a;
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'الرقية الشرعية', artist: 'مكتبة ' + S.name, artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+        navigator.mediaSession.setActionHandler('play', () => a.play());
+        navigator.mediaSession.setActionHandler('pause', () => a.pause());
+        navigator.mediaSession.setActionHandler('seekbackward', () => seekBy(-15));
+        navigator.mediaSession.setActionHandler('seekforward', () => seekBy(15));
+        navigator.mediaSession.setActionHandler('seekto', d => { a.currentTime = d.seekTime; });
+      } catch (e) { }
+    }
+    return a;
+  }
+  function togglePlay() {
+    const a = audioEl(); player.closed = false;
+    if (a.paused) a.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت'));
+    else a.pause();
+    updatePlayerUI();
+  }
+  function seekBy(d) { const a = audioEl(); a.currentTime = Math.max(0, Math.min((a.duration || S.ruqyahDuration), a.currentTime + d)); updatePlayerUI(); }
+  function closePlayer() { if (player.a) { player.a.pause(); player.a.currentTime = 0; } player.closed = true; updatePlayerUI(); }
+  function playerCardHTML() {
+    return `<div class="audio-card">
+      <button class="play-btn" data-act="player-toggle" aria-label="تشغيل الرقية"></button>
+      <div class="audio-info">
+        <b>استمع للرقية الشرعية</b>
+        <input type="range" min="0" max="1000" value="0" data-player-seek aria-label="موضع التشغيل">
+        <span class="audio-times"><span data-player-cur>٠٠:٠٠</span><span data-player-dur>${fmtDur(S.ruqyahDuration)}</span></span>
+      </div>
+      <div class="audio-skip">
+        <button data-act="player-fwd" aria-label="تقديم ١٥ ثانية">+${N(15)}</button>
+        <button data-act="player-back" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button>
+      </div>
+    </div>`;
+  }
+  function updatePlayerUI() {
+    const a = player.a, playing = a && !a.paused;
+    const dur = (a && isFinite(a.duration) && a.duration) || S.ruqyahDuration, cur = a ? a.currentTime : 0;
+    $$('[data-act="player-toggle"]').forEach(b => { b.innerHTML = playing ? ICON.pause : ICON.play; b.setAttribute('aria-label', playing ? 'إيقاف مؤقت' : 'تشغيل'); });
+    $$('[data-player-cur]').forEach(e => e.textContent = fmtDur(cur));
+    $$('[data-player-dur]').forEach(e => e.textContent = fmtDur(dur));
+    $$('[data-player-seek]').forEach(e => { if (document.activeElement !== e) e.value = Math.round(cur / dur * 1000); });
+    $$('[data-player-bar]').forEach(e => e.style.width = (cur / dur * 100) + '%');
+    const showMini = a && !player.closed && (playing || cur > 0) && !(route.name === 'adhkar' && $('.audio-card'));
+    $('#miniPlayer').hidden = !showMini;
+    document.body.classList.toggle('has-mini', !!showMini);
+    if ('mediaSession' in navigator && a) { try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch (e) { } }
+  }
 
   /* ====================== تنبيهات الأذان والأذكار ====================== */
   const NOTIFY_DEFAULT = { prayers: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'], offsets: [0], morning: true, evening: true, kahf: true, night: false };
@@ -651,6 +711,7 @@
     if (scrollTop) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (route.name === 'tasbeeh') updateRing();
     if (route.name === 'card') drawCard();
+    updatePlayerUI();
     // إظهار التصنيف المختار داخل شريطه أفقياً فقط — بدون تحريك الصفحة
     $$('.chips').forEach(row => { const c = $('.chip.active', row); if (c && row.scrollWidth > row.clientWidth) row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; });
     if (deferredInstall) showInstallBtn();
@@ -840,6 +901,10 @@
       else if (a === 'dua-plus') { const c = store.get('duaCount', 0) + 1; store.set('duaCount', c); $('#duaCount').textContent = N(c); vibrate(20); toast('تقبّل الله دعاءك'); }
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
+      else if (a === 'player-toggle') togglePlay();
+      else if (a === 'player-back') seekBy(-15);
+      else if (a === 'player-fwd') seekBy(15);
+      else if (a === 'player-close') closePlayer();
       else if (a === 'card-share') shareCardImage();
       else if (a === 'notify-sheet') openNotifySheet();
       else if (a === 'notify-toggle') toggleNotify();
@@ -910,6 +975,7 @@
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'cardText') { setCard({ i: +e.target.value }); return; }
+    if (e.target.matches('[data-player-seek]')) { const a = audioEl(); const d = a.duration || S.ruqyahDuration; a.currentTime = d * (+e.target.value / 1000); updatePlayerUI(); return; }
     if (e.target.id === 'tPhrase') { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.p = +e.target.value; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
   });
   document.addEventListener('keydown', e => {
