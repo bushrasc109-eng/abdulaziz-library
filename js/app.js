@@ -259,8 +259,9 @@
         <p class="small" style="opacity:.9;margin:6px 0 0">ساهم في صدقة جارية يجري أجرها ما بقي الناس ينتفعون بها.</p>
         <div class="box"><b>صدقة جارية للشيخ ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
         <a class="btn gold-btn" style="margin-top:16px;padding:0 36px" href="${S.donateUrl}" target="_blank" rel="noopener">تبرّع الآن</a>
-        <div class="deeds">
-          <div>${ICON.heart}الدعاء له</div><div>${ICON.drop}سقيا الماء</div><div>${ICON.book}وقف مصحف</div><div>${ICON.mosque}بناء المساجد</div>
+        <div class="donate-options">
+          <a class="donate-opt" href="${S.waterUrl}" target="_blank" rel="noopener">${ICON.drop}<b>سقيا الماء</b><span>تبرّع الآن</span></a>
+          <a class="donate-opt" href="${S.mosqueUrl}" target="_blank" rel="noopener">${ICON.mosque}<b>بناء المساجد</b><span>تبرّع الآن</span></a>
         </div>
       </section>
     </div>

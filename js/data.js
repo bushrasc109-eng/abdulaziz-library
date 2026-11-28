@@ -4,6 +4,8 @@ window.SITE = {
   nameWithFather: 'عبدالعزيز بن موسى',
   donateUrl: 'https://ehsan.sa/donationcampaign/details/2505395',
   donateLabel: 'منصة إحسان',
+  waterUrl: 'https://ehsan.sa/donationcampaign/details/2505666',
+  mosqueUrl: 'https://ehsan.sa/campaign/2CBBF9611D',
   ayah: '﴿وَجَزَاهُم بِمَا صَبَرُوا جَنَّةً وَحَرِيرًا﴾',
   /* خادم التنبيهات (Cloudflare Worker) والمفتاح العام للإشعارات */
   pushApi: 'https://abdulaziz-push.abdulaziz-push.workers.dev',
