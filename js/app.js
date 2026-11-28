@@ -118,6 +118,15 @@
     return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
   }
 
+  function countdownWords(ms) {
+    const total = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(total / 60), m = total % 60;
+    const unit = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n <= 10 ? N(n) + ' ' + few : N(n) + ' ' + many;
+    const parts = [];
+    if (h) parts.push(unit(h, 'ساعة', 'ساعتين', 'ساعات', 'ساعة'));
+    if (m) parts.push(unit(m, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'));
+    return parts.length ? 'بعد ' + parts.join(' و') : 'خلال أقل من دقيقة';
+  }
+
   function locLabel() {
     if (geoStatus === 'locating' && loc.source !== 'gps') return 'جارٍ تحديد موقعك…';
     return loc.name;
@@ -181,6 +190,7 @@
       </div>
       <p class="next-label center">تبقّى على أذان <b data-bind="next-name">${nx.name}</b></p>
       <p class="countdown center" data-countdown aria-live="off">${fmtCountdown(nx.at - now)}</p>
+      <p class="countdown-words" data-countdown-words>${countdownWords(nx.at - now)}</p>
       <p class="next-time center num" data-bind="next-time">${fmtTime(nx.at, loc.tz)}</p>
       <div class="dates"><span>${esc(h.text)}</span><span>•</span><span>${fmtGreg(now, loc.tz)}</span></div>
       ${full ? '' : `<div class="mini-times">${shown.map(k => `<div class="${nx.key === k ? 'now' : ''}">${P.NAMES[k]}<b class="num">${fmtTime(t[k], loc.tz).replace(/\s?[صم]$/, '')}</b></div>`).join('')}</div>`}
@@ -228,11 +238,11 @@
     </header>
     <div class="stack" style="margin-top:22px">
       <div data-region="hero">${prayerHero(false)}</div>
+      <a class="feature-link" href="#/duas">${ICON.heart}<span><h3>ادعُ له</h3><p>دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن</p></span>${ICON.chev}</a>
       <section class="card" data-region="sunnah">
         <h2 style="font-size:21px;margin-bottom:12px">سنن هذا الوقت</h2>
         ${items.map(i => `<${i.href ? `a href="${i.href}" ${i.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}` : 'div'} class="sunnah-item"><span class="ico">${ICON[i.icon]}</span><span><b>${i.title}</b><span>${i.sub}</span></span></${i.href ? 'a' : 'div'}>`).join('')}
       </section>
-      <a class="feature-link" href="#/duas">${ICON.heart}<span><h3>ادعُ له</h3><p>دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن</p></span>${ICON.chev}</a>
       <nav class="tiles" aria-label="الأقسام">
         <a class="tile" href="#/quran">${ICON.book}القرآن</a>
         <a class="tile" href="#/adhkar">${ICON.sun}الأذكار</a>
@@ -310,18 +320,18 @@
   }
   function nightRows(now) {
     const n = P.night(loc, now);
-    const row = (icon, name, sub, at) => `
-      <div class="time-row night ${at <= now ? 'passed' : ''}">
-        <span class="name">${ICON[icon]}<span>${name}<small class="xs muted" style="display:block;line-height:1.3">${sub}</small></span></span>
+    const row = (icon, name, at) => `
+      <div class="time-row ${at <= now ? 'passed' : ''}">
+        <span class="name">${ICON[icon]}${name}</span>
         <span class="t">${fmtTime(at, loc.tz)}</span>
       </div>`;
-    return row('moon', 'منتصف الليل', 'نهاية وقت العشاء المختار', n.midnight) + row('stars', 'الثلث الأخير من الليل', 'وقت النزول الإلهي وإجابة الدعاء', n.lastThird);
+    return row('moon', 'منتصف الليل', n.midnight) + row('stars', 'الثلث الأخير من الليل', n.lastThird);
   }
 
   pages.quran = () => {
     const juz = store.get('juz', []), khatmat = store.get('khatmat', 0), last = store.get('lastSurah', null);
     return `
-    <div class="page-head"><h2>القرآن الكريم</h2><p class="muted small">اقرأ وأهدِ الأجر له</p></div>
+    <div class="page-head"><h2>القرآن الكريم</h2><p class="muted small">اقرأ وأهدِ الأجر له</p><span class="ext-note">تُفتح السور في موقع quran.com</span></div>
     <div class="stack">
       ${last ? `<a class="feature-link" href="https://quran.com/ar/${last}" target="_blank" rel="noopener" data-surah="${last}">${ICON.book}<span><h3>أكمل القراءة</h3><p>سورة ${window.SURAHS[last - 1]}</p></span>${ICON.chev}</a>` : ''}
       <section>
@@ -330,7 +340,7 @@
       </section>
       <section class="card">
         <div class="row between"><h3>ختمة القرآن</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
-        <p class="small muted" style="margin:4px 0 12px">اضغط على الجزء لفتحه، واضغط مطوّلاً (أو مرتين) لتعليمه كمقروء.</p>
+        <p class="small muted" style="margin:4px 0 12px">اضغط على رقم الجزء لقراءته أو لتعليمه «تمت قراءته».</p>
         <div class="progress" style="margin-bottom:12px"><i style="width:${juz.length / 30 * 100}%"></i></div>
         <div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `<button class="juz ${juz.includes(i + 1) ? 'done' : ''}" data-juz="${i + 1}" aria-label="الجزء ${i + 1}">${N(i + 1)}</button>`).join('')}</div>
       </section>
@@ -368,9 +378,10 @@
     <div class="row between" style="margin:12px 0 6px"><span class="small muted"><span data-bind="adhkar-done">${N(items.filter((_, i) => st.r[i] === 0).length)}</span> من ${N(items.length)}</span><button class="link-btn" data-act="adhkar-reset" data-cat="${cat}">${'إعادة'}</button></div>
     ${window.ADHKAR[cat].note ? `<p class="adhkar-note small">${window.ADHKAR[cat].note}</p>` : ''}
     <div class="progress"><i data-bind="adhkar-bar" style="width:${(1 - left / total) * 100}%"></i></div>
-    <div class="stack" style="margin-top:16px" data-cat="${cat}">
+    <div class="focus-toggle"><span><b>عرض ذكر واحد بخط كبير</b><span class="small muted" style="display:block">ينتقل تلقائياً للذكر التالي</span></span><button class="switch" role="switch" aria-checked="${focusOn()}" aria-label="عرض ذكر واحد" data-act="focus-toggle"></button></div>
+    <div class="stack ${focusOn() ? 'focus-mode' : ''}" style="margin-top:16px" data-cat="${cat}">
       ${items.map((it, i) => `
-      <article class="card dhikr ${st.r[i] === 0 ? 'done' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="ذكر ${i + 1}، المتبقي ${st.r[i]}">
+      <article class="card dhikr ${st.r[i] === 0 ? 'done' : ''} ${i === st.r.findIndex(x => x > 0) ? 'current' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="ذكر ${i + 1}، المتبقي ${st.r[i]}">
         ${it.title ? `<div class="title">${it.title}</div>` : ''}
         <p class="text ${it.t.includes('﴿') ? 'q' : ''}">${it.t}</p>
         ${it.f ? `<p class="fadl">${it.f}</p>` : ''}
@@ -421,7 +432,7 @@
       <article class="card dua">
         <p class="text">${esc(d.t)}</p>
         <div class="meta"><span class="src">${d.s ? esc(d.s) : ''}</span>
-          <span class="acts"><button data-copy="${i}" aria-label="نسخ الدعاء">${ICON.copy}</button><button data-share-dua="${i}" aria-label="مشاركة الدعاء">${ICON.share}</button></span>
+          <span class="acts"><button data-copy="${i}" aria-label="نسخ الدعاء">${ICON.copy}<span>نسخ</span></button><button data-share-dua="${i}" aria-label="مشاركة الدعاء">${ICON.share}<span>مشاركة</span></button></span>
         </div>
       </article>` : '').join('');
   };
@@ -474,6 +485,7 @@
     if (els.length) {
       const nx = P.next(loc, now);
       els.forEach(e => e.textContent = fmtCountdown(nx.at - now));
+      $$('[data-countdown-words]').forEach(e => e.textContent = countdownWords(nx.at - now));
       if (nx.at - now <= 1000) setTimeout(refreshAll, 1500);
     }
     const m = now.getMinutes();
@@ -563,8 +575,10 @@
     $('[data-bind="adhkar-done"]').textContent = N(st.r.filter(x => x === 0).length);
     if (st.r[i] === 0) {
       vibrate(40); card.classList.add('done');
-      const next = card.nextElementSibling;
-      if (next && next.classList.contains('dhikr')) setTimeout(() => next.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+      const nextIdx = st.r.findIndex(x => x > 0);
+      $$('.dhikr', card.parentElement).forEach(c => c.classList.toggle('current', +c.dataset.i === nextIdx));
+      if (focusOn()) setTimeout(() => card.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+      else { const next = card.nextElementSibling; if (next && next.classList.contains('dhikr')) setTimeout(() => next.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }
     } else vibrate(10);
     if (left === 0) { const f = $('[data-bind="adhkar-finish"]'); f.hidden = false; setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
   }
@@ -632,6 +646,7 @@
       else if (a === 'dua-plus') { const c = store.get('duaCount', 0) + 1; store.set('duaCount', c); $('#duaCount').textContent = N(c); vibrate(20); toast('تقبّل الله دعاءك'); }
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
+      else if (a === 'focus-toggle') { store.set('adhkarFocus', !focusOn()); render(false); }
       return;
     }
     const city = t.closest('[data-city]');
@@ -645,12 +660,9 @@
     if (tgt) { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.target = +tgt.dataset.target; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); return; }
     const dh = t.closest('.dhikr'); if (dh) { dhikrTap(dh); return; }
     const juz = t.closest('[data-juz]');
-    if (juz) {
-      const n = +juz.dataset.juz, now = Date.now();
-      if (juzTap.n === n && now - juzTap.t < 350) { clearTimeout(juzTap.timer); toggleJuz(n); juzTap = { n: 0, t: 0 }; return; }
-      juzTap = { n, t: now, timer: setTimeout(() => { window.open('https://quran.com/ar/juz/' + n, '_blank', 'noopener'); }, 360) };
-      return;
-    }
+    if (juz) { openJuzSheet(+juz.dataset.juz); return; }
+    const jm = t.closest('[data-juz-mark]');
+    if (jm) { closeSheet(); toggleJuz(+jm.dataset.juzMark); return; }
     const sur = t.closest('[data-surah]'); if (sur) store.set('lastSurah', +sur.dataset.surah);
     const inst = t.closest('[data-install]');
     if (inst) { $$('[data-install]').forEach(b => b.classList.toggle('active', b === inst)); $('#installSteps').innerHTML = installSteps(inst.dataset.install); return; }
@@ -664,10 +676,16 @@
     else vibrate(20);
     store.set('juz', j); render(false);
   }
-  // ضغط مطوّل على الجزء
-  document.addEventListener('pointerdown', e => { const j = e.target.closest('[data-juz]'); if (!j) return; pressT = setTimeout(() => { clearTimeout(juzTap.timer); juzTap = { n: 0, t: 0 }; toggleJuz(+j.dataset.juz); }, 550); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => clearTimeout(pressT)));
-  document.addEventListener('contextmenu', e => { if (e.target.closest('[data-juz]')) e.preventDefault(); });
+  function openJuzSheet(n) {
+    const read = store.get('juz', []).includes(n);
+    openSheet(`<h2 id="sheetTitle" class="center">الجزء ${N(n)}</h2>
+      <div class="juz-sheet-actions">
+        <a class="btn block" href="https://quran.com/ar/juz/${n}" target="_blank" rel="noopener" data-act="close-sheet">${ICON.book} اقرأ الجزء</a>
+        <button class="btn block ${read ? 'ghost' : 'gold-btn'}" data-juz-mark="${n}">${read ? 'إلغاء «تمت قراءته»' : ICON.check + ' تمت قراءته'}</button>
+        <button class="btn block ghost" data-act="close-sheet">إغلاق</button>
+      </div>
+      <span class="ext-note">تُفتح القراءة في موقع quran.com</span>`);
+  }
 
   document.addEventListener('input', e => {
     if (e.target.id === 'citySearch') $('#cityList').innerHTML = cityButtons(e.target.value);
@@ -687,6 +705,26 @@
   $('#sheetBackdrop').addEventListener('click', closeSheet);
   $('#backBtn').addEventListener('click', () => { if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back(); else location.hash = '#/'; });
 
+  function focusOn() { return !!store.get('adhkarFocus', false); }
+
+  // حجم الخط: عادي ← كبير ← أكبر
+  const SCALES = [1, 1.15, 1.3], SCALE_NAMES = ['عادي', 'كبير', 'كبير جداً'];
+  function applyScale() { const i = store.get('fontScale', 0); $('#main').style.zoom = SCALES[i] || 1; $('#fontBtn').textContent = i === SCALES.length - 1 ? 'أ−' : 'أ+'; }
+  $('#fontBtn').addEventListener('click', () => { const i = (store.get('fontScale', 0) + 1) % SCALES.length; store.set('fontScale', i); applyScale(); toast('حجم الخط: ' + SCALE_NAMES[i]); });
+  applyScale();
+
+  // إبقاء الشاشة مضاءة أثناء التسبيح والأذكار
+  let wakeLock = null;
+  async function syncWakeLock() {
+    const want = (route.name === 'tasbeeh' || route.name === 'adhkar') && !document.hidden;
+    try {
+      if (want && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      else if (!want && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch (e) { wakeLock = null; }
+  }
+  window.addEventListener('hashchange', syncWakeLock);
+  document.addEventListener('visibilitychange', syncWakeLock);
+
   // الوضع الليلي
   const themeSaved = store.get('theme', null);
   if (themeSaved) document.documentElement.dataset.theme = themeSaved;
@@ -704,6 +742,7 @@
   // التشغيل — الصفحة تبدأ دائماً من أعلاها
   try { history.scrollRestoration = 'manual'; } catch (e) { }
   render(true);
+  syncWakeLock();
   setInterval(tick, 1000);
   initLocation();
   if (!store.get('introSeen', false)) { openIntro(); store.set('introSeen', true); }

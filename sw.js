@@ -1,5 +1,5 @@
 /* يجعل الموقع يعمل بدون إنترنت بعد أول زيارة */
-const CACHE = 'library-v6';
+const CACHE = 'library-v7';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/prayer.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon-180.png', 'icons/favicon-64.png'];
 
 self.addEventListener('install', e => {
