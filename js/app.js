@@ -172,7 +172,7 @@
     const tomorrowFast = (wd === 0 || wd === 3) && after('maghrib');
     if (tomorrowFast) add('fast', 'صيام الغد', wd === 0 ? 'غداً الإثنين — تُعرض فيه الأعمال' : 'غداً الخميس — تُعرض فيه الأعمال');
     if (h.day >= 12 && h.day <= 14 && after('maghrib')) add('moon', 'الأيام البيض', 'صيام ١٣ و١٤ و١٥ من الشهر الهجري');
-    if (!items.length) add('heart', 'ادعُ له', 'دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن', '#/duas');
+    if (!items.length) add('heart', 'ادعُ له', 'دعوةٌ في ظهر الغيب أعظم ما يُهدى للمؤمن', '#/duas');
     return items.slice(0, 3);
   }
 
@@ -238,7 +238,7 @@
     </header>
     <div class="stack" style="margin-top:22px">
       <div data-region="hero">${prayerHero(false)}</div>
-      <a class="feature-link" href="#/duas">${ICON.heart}<span><h3>ادعُ له</h3><p>دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن</p></span>${ICON.chev}</a>
+      <a class="feature-link" href="#/duas">${ICON.heart}<span><h3>ادعُ له</h3><p>دعوةٌ في ظهر الغيب أعظم ما يُهدى للمؤمن</p></span>${ICON.chev}</a>
       <section class="card" data-region="sunnah">
         <h2 style="font-size:21px;margin-bottom:12px">سنن هذا الوقت</h2>
         ${items.map(i => `<${i.href ? `a href="${i.href}" ${i.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}` : 'div'} class="sunnah-item"><span class="ico">${ICON[i.icon]}</span><span><b>${i.title}</b><span>${i.sub}</span></span></${i.href ? 'a' : 'div'}>`).join('')}
@@ -343,6 +343,7 @@
         <p class="small muted" style="margin:4px 0 12px">اضغط على رقم الجزء لقراءته أو لتعليمه «تمت قراءته».</p>
         <div class="progress" style="margin-bottom:12px"><i style="width:${juz.length / 30 * 100}%"></i></div>
         <div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `<button class="juz ${juz.includes(i + 1) ? 'done' : ''}" data-juz="${i + 1}" aria-label="الجزء ${i + 1}">${N(i + 1)}</button>`).join('')}</div>
+        ${juz.length ? `<button class="btn ghost block" style="margin-top:14px" data-act="khatma-reset">${ICON.reset} ابدأ ختمة جديدة</button>` : ''}
       </section>
       <section>
         <h3 style="margin-bottom:10px">فهرس السور</h3>
@@ -414,7 +415,7 @@
   pages.duas = () => {
     const count = store.get('duaCount', 0);
     return `
-    <div class="page-head"><h2>ادعُ له</h2><p class="muted small">دعوةٌ في ظهر الغيب — أعظم ما يُهدى للمؤمن</p></div>
+    <div class="page-head"><h2>ادعُ له</h2><p class="muted small">دعوةٌ في ظهر الغيب أعظم ما يُهدى للمؤمن</p></div>
     <div class="stack">
       <section class="card dua-counter">
         <div><b>دعوتَ له</b><div class="small muted"><span class="num" id="duaCount">${N(count)}</span> مرة من هذا الجهاز</div></div>
@@ -647,6 +648,15 @@
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
       else if (a === 'focus-toggle') { store.set('adhkarFocus', !focusOn()); render(false); }
+      else if (a === 'khatma-reset') {
+        openSheet(`<h2 id="sheetTitle" class="center">ابدأ ختمة جديدة؟</h2>
+          <p class="center muted" style="margin:8px 0 0">سيُمسح تعليم الأجزاء المقروءة (${N(store.get('juz', []).length)} من ${N(30)}). عدد الختمات المكتملة يبقى محفوظاً.</p>
+          <div class="juz-sheet-actions">
+            <button class="btn block" data-act="khatma-reset-confirm">نعم، ابدأ ختمة جديدة</button>
+            <button class="btn block ghost" data-act="close-sheet">إلغاء</button>
+          </div>`);
+      }
+      else if (a === 'khatma-reset-confirm') { store.set('juz', []); closeSheet(); render(false); toast('بدأت ختمة جديدة'); }
       return;
     }
     const city = t.closest('[data-city]');
