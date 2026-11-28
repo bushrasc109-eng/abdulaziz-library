@@ -157,7 +157,7 @@
     if (wd === 5 && after('asr') && before('maghrib')) add('heart', 'ساعة الإجابة', 'آخر ساعة بعد عصر الجمعة — ادعُ له فيها');
     if (friday) add('heart', 'الإكثار من الصلاة على النبي ﷺ', 'في ليلة الجمعة ويومها', '#/tasbeeh?p=8');
     if (after('fajr') && before('dhuhr')) {
-      add('sun', 'أذكار الصباح', 'حصنك اليومي — وأهدِ أجرها له', '#/adhkar?c=morning');
+      add('sun', 'أذكار الصباح', 'حصنك اليومي', '#/adhkar?c=morning');
       if (t.sunrise && now >= new Date(t.sunrise.getTime() + 15 * 60000) && now < new Date(t.dhuhr.getTime() - 10 * 60000)) add('sunrise', 'صلاة الضحى', 'تجزئ عن الصدقة على كل مفصل — ركعتان فأكثر');
     } else if (after('asr') && before('maghrib')) {
       add('sunset', 'أذكار المساء', 'من العصر إلى المغرب', '#/adhkar?c=evening');
@@ -204,10 +204,10 @@
     return `
     <section class="card center">
       <h2>شارك الصفحة</h2>
-      <p class="muted small">الدالّ على الخير كفاعله — كل قراءة ودعاء من صديق قد يكون صدقة جارية له.</p>
+      <p class="muted small">الدالّ على الخير كفاعله — شارك الصفحة لتعمّ الفائدة.</p>
       <div class="share-btns">
         <button class="btn" data-act="share">${ICON.share} مشاركة</button>
-        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('مكتبة ' + S.name + ' رحمه الله — صدقة جارية، اقرأ وادعُ له\n' + location.origin + location.pathname)}">${ICON.whatsapp} واتساب</a>
+        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('مكتبة ' + S.name + ' رحمه الله\nصدقة جارية: علمٌ يُنتفع به، وأجرٌ نرجو أن يمتدّ إليه.\n' + location.origin + location.pathname)}">${ICON.whatsapp} واتساب</a>
       </div>
       <div class="divider" aria-hidden="true">${ICON.orn}</div>
       <h3>أضِف الصفحة كتطبيق على جوالك</h3>
@@ -249,10 +249,10 @@
         <a class="tile" href="#/tasbeeh">${ICON.beads}المسبحة</a>
       </nav>
       <section class="sea donate">
-        <p class="gold" style="margin:0;color:var(--on-sea-accent)">تصدّق عنه</p>
-        <h2 style="color:#fbf6ec">صدقة جارية باسمه</h2>
-        <p class="small" style="opacity:.85;margin:6px 0 0">اجعل عطاءك باسمه — يجري له أجره ما بقي الناس ينتفعون.</p>
-        <div class="box"><b>صدقة جارية عن ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
+        <p class="gold" style="margin:0;color:var(--on-sea-accent)">صدقة جارية</p>
+        <h2 style="color:#fbf6ec">أثرٌ يبقى، وأجرٌ يمتد</h2>
+        <p class="small" style="opacity:.9;margin:6px 0 0">ساهم في صدقة جارية يجري أجرها ما بقي الناس ينتفعون بها.</p>
+        <div class="box"><b>صدقة جارية للشيخ ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
         <a class="btn gold-btn" style="margin-top:16px;padding:0 36px" href="${S.donateUrl}" target="_blank" rel="noopener">تبرّع الآن</a>
         <div class="deeds">
           <div>${ICON.heart}الدعاء له</div><div>${ICON.drop}سقيا الماء</div><div>${ICON.book}وقف مصحف</div><div>${ICON.mosque}بناء المساجد</div>
@@ -265,7 +265,7 @@
     </blockquote>
     ${sectionDivider()}
     ${shareCard()}
-    <p class="foot">صدقة جارية عن ${esc(S.name)} — رحمه الله<br>
+    <p class="foot">صدقة جارية للشيخ ${esc(S.name)} — رحمه الله<br>
     <button class="link-btn" data-act="intro">عن الصفحة</button></p>`;
   };
 
@@ -355,8 +355,31 @@
       </section>
     </div>`;
   };
+  // نسبة آيات السورة الواقعة في أجزاء مقروءة (٠–١٠٠)
+  let SURAH_JUZ = null;
+  function surahJuzMap() {
+    if (SURAH_JUZ) return SURAH_JUZ;
+    const starts = window.JUZ_STARTS, ay = window.SURAH_AYAHS;
+    SURAH_JUZ = ay.map((count, si) => {
+      const s = si + 1, per = {};
+      for (let a = 1; a <= count; a++) {
+        let j = 0;
+        while (j + 1 < starts.length && (starts[j + 1][0] < s || (starts[j + 1][0] === s && starts[j + 1][1] <= a))) j++;
+        per[j + 1] = (per[j + 1] || 0) + 1;
+      }
+      return per;
+    });
+    return SURAH_JUZ;
+  }
+  function surahReadPct(n) {
+    const done = store.get('juz', []); if (!done.length) return 0;
+    const per = surahJuzMap()[n - 1], total = window.SURAH_AYAHS[n - 1];
+    let read = 0; for (const j in per) if (done.includes(+j)) read += per[j];
+    return Math.round(read / total * 100);
+  }
   function surahLink(n, why) {
-    return `<a class="surah" href="https://quran.com/ar/${n}" target="_blank" rel="noopener" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
+    const pct = surahReadPct(n);
+    return `<a class="surah ${pct >= 100 ? 'read-full' : pct ? 'read-part' : ''}" style="--p:${pct}%" title="${pct ? 'مقروء ' + pct + '٪' : ''}" href="https://quran.com/ar/${n}" target="_blank" rel="noopener" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
   }
 
   function defaultAdhkarCat() {
@@ -392,7 +415,7 @@
         <div class="counter"><span class="small muted">${it.n > 1 ? `التكرار ${N(it.n)} مرات` : 'مرة واحدة'}</span><span class="count-btn" data-count>${st.r[i] === 0 ? ICON.check : N(st.r[i])}</span></div>
       </article>`).join('')}
       <div class="card done-banner" data-bind="adhkar-finish" ${left === 0 ? '' : 'hidden'}>
-        <div class="big">${ICON.heartFill}</div><h3>تقبّل الله منك</h3><p class="muted small">اللهم اجعل ثوابها في ميزان ${esc(S.name)}</p>
+        <div class="big">${ICON.heartFill}</div><h3>تقبّل الله منك</h3><p class="muted small">جعلها الله في ميزان حسناتك</p>
       </div>
     </div>`;
   };
@@ -401,7 +424,7 @@
     const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 });
     if (params.p != null && window.TASBEEH[+params.p]) { st.p = +params.p; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); }
     return `
-    <div class="page-head"><h2>المسبحة</h2><p class="muted small">سبّح وأهدِ الأجر له — اضغط على الدائرة أو زر المسافة</p></div>
+    <div class="page-head"><h2>المسبحة</h2><p class="muted small">اضغط على الدائرة للتسبيح</p></div>
     <div class="tasbeeh-stage">
       <select class="field" id="tPhrase" aria-label="الذكر">${window.TASBEEH.map((p, i) => `<option value="${i}" ${i === st.p ? 'selected' : ''}>${p}</option>`).join('')}</select>
       <div class="tasbeeh-phrase" id="tText">${window.TASBEEH[st.p]}</div>
@@ -539,7 +562,7 @@
       <p class="muted small" style="margin:8px 0 0">للشيخ <b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
       <ul class="clean">
         <li>القرآن الكريم وختمُه</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
-        <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية للميت من السنة وغيرها</li><li>التصدّق عنه — صدقة جارية</li>
+        <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية للميت من السنة وغيرها</li><li>الصدقة الجارية</li>
       </ul>
       <button class="btn block" style="margin-top:20px" data-act="close-sheet">ابدأ التصفّح</button>
     </div>`);
@@ -589,7 +612,7 @@
 
   async function shareSite(text) {
     const url = location.origin + location.pathname;
-    const data = { title: 'مكتبة ' + S.name, text: text || ('مكتبة ' + S.name + ' رحمه الله — صدقة جارية، اقرأ وادعُ له'), url };
+    const data = { title: 'مكتبة ' + S.name, text: text || ('مكتبة ' + S.name + ' رحمه الله\nصدقة جارية: علمٌ يُنتفع به، وأجرٌ نرجو أن يمتدّ إليه.'), url };
     if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     copy((text ? text + '\n' : '') + url, 'تم نسخ الرابط');
   }
@@ -721,9 +744,20 @@
   function focusOn() { return !!store.get('adhkarFocus', false); }
 
   // حجم الخط: عادي ← كبير ← أكبر
-  const SCALES = [1, 1.15, 1.3], SCALE_NAMES = ['عادي', 'كبير', 'كبير جداً'];
-  function applyScale() { const i = store.get('fontScale', 0); $('#main').style.zoom = SCALES[i] || 1; $('#fontBtn').textContent = i === SCALES.length - 1 ? 'أ−' : 'أ+'; }
-  $('#fontBtn').addEventListener('click', () => { const i = (store.get('fontScale', 0) + 1) % SCALES.length; store.set('fontScale', i); applyScale(); toast('حجم الخط: ' + SCALE_NAMES[i]); });
+  const SCALES = [0.9, 1, 1.15, 1.3, 1.45], SCALE_NAMES = ['صغير', 'عادي', 'كبير', 'كبير جداً', 'الأكبر'];
+  const fontLevel = () => { const v = store.get('fontLevel', null); return v == null ? Math.min(4, store.get('fontScale', 0) + 1) : v; };
+  function applyScale() {
+    const i = fontLevel();
+    $('#main').style.zoom = SCALES[i];
+    $('#fontLevel').textContent = SCALE_NAMES[i];
+    $('#fontMinus').disabled = i === 0; $('#fontPlus').disabled = i === SCALES.length - 1;
+  }
+  function setFont(d) { const i = Math.max(0, Math.min(SCALES.length - 1, fontLevel() + d)); store.set('fontLevel', i); applyScale(); vibrate(10); }
+  function toggleFontPop(open) { const pop = $('#fontPop'); const show = open ?? pop.hidden; pop.hidden = !show; $('#fontBtn').setAttribute('aria-expanded', String(show)); }
+  $('#fontBtn').addEventListener('click', e => { e.stopPropagation(); toggleFontPop(); });
+  $('#fontMinus').addEventListener('click', e => { e.stopPropagation(); setFont(-1); });
+  $('#fontPlus').addEventListener('click', e => { e.stopPropagation(); setFont(1); });
+  document.addEventListener('click', e => { if (!e.target.closest('.font-ctl')) toggleFontPop(false); });
   applyScale();
 
   // إبقاء الشاشة مضاءة أثناء التسبيح والأذكار

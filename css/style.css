@@ -388,3 +388,24 @@ select.field, input.field {
 /* الختمة */
 .juz-sheet-actions { display: grid; gap: 10px; margin-top: 16px; }
 .ext-note { display: block; font-size: 13.5px; color: var(--muted); margin-top: 6px; text-align: center; }
+
+/* أشكال الصدقة: نص مع أيقونة بدون خلفية (لا توحي بأنها أزرار) */
+.deeds div { background: none; padding: 2px 0; border-radius: 0; }
+
+/* تلوين السور حسب ما قُرئ من أجزائها */
+:root { --read: #d6f0de; }
+:root[data-theme="dark"] { --read: #1d4636; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --read: #1d4636; } }
+.surah.read-part, .surah.read-full { background: linear-gradient(to left, var(--read) var(--p), var(--card) var(--p)); }
+.surah.read-full { border-color: #8fcfa5; }
+
+/* خانة حجم الخط */
+.font-ctl { position: relative; }
+.font-pop {
+  position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 25; display: flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 6px; box-shadow: var(--shadow); white-space: nowrap;
+}
+.font-pop[hidden] { display: none; }
+.font-pop button { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-2); color: var(--primary); font-size: 26px; font-weight: 700; line-height: 1; }
+.font-pop button:disabled { opacity: .35; }
+.font-pop span { min-width: 74px; text-align: center; font-size: 15px; font-weight: 600; }
