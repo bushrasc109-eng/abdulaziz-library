@@ -40,6 +40,7 @@
     iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
     orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    radio: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9l10-5"/><circle cx="15.5" cy="15" r="2.5"/><path d="M6.5 13h4M6.5 17h4"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
     image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>',
     download: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
@@ -340,6 +341,7 @@
     const juz = store.get('juz', []), khatmat = store.get('khatmat', 0), last = store.get('lastSurah', null);
     return `
     <div class="page-head"><h2>القرآن الكريم</h2></div>
+    <a class="radio-link" href="${S.radioUrl}" target="_blank" rel="noopener">${ICON.radio}<span><b>إذاعة القرآن الكريم</b><small>بث مباشر</small></span><span class="live-dot" aria-hidden="true"></span></a>
     <div class="stack">
       ${last ? `<a class="feature-link" href="https://quran.com/ar/${last}" target="_blank" rel="noopener" data-surah="${last}">${ICON.book}<span><h3>أكمل القراءة</h3><p>سورة ${window.SURAHS[last - 1]}</p></span>${ICON.chev}</a>` : ''}
       <section>

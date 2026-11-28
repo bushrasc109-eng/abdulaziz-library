@@ -4,6 +4,7 @@ window.SITE = {
   nameWithFather: 'عبدالعزيز بن موسى',
   donateUrl: 'https://ehsan.sa/donationcampaign/details/2505395',
   donateLabel: 'منصة إحسان',
+  radioUrl: 'https://radioplus.sba.sa/live/4',
   waterUrl: 'https://ehsan.sa/donationcampaign/details/2505666',
   mosqueUrl: 'https://ehsan.sa/campaign/2CBBF9611D',
   ayah: '﴿وَجَزَاهُم بِمَا صَبَرُوا جَنَّةً وَحَرِيرًا﴾',
