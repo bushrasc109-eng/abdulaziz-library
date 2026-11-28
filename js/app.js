@@ -291,12 +291,13 @@
       <section class="card">
         <h3>السنن الرواتب</h3>
         <p class="small muted" style="margin:4px 0 10px">«من صلّى اثنتي عشرة ركعة في يوم وليلة بُني له بهنّ بيتٌ في الجنة»</p>
-        <ul class="clean rawatib">
-          <li><span>الفجر</span><span class="muted">ركعتان قبلها</span></li>
-          <li><span>الظهر</span><span class="muted">أربع قبلها وركعتان بعدها</span></li>
-          <li><span>المغرب</span><span class="muted">ركعتان بعدها</span></li>
-          <li><span>العشاء</span><span class="muted">ركعتان بعدها</span></li>
-        </ul>
+        <table class="rawatib-table">
+          <thead><tr><th scope="col">الصلاة</th><th scope="col">قبل</th><th scope="col">بعد</th></tr></thead>
+          <tbody>
+            ${[['الفجر', 2, 0], ['الظهر', 4, 2], ['المغرب', 0, 2], ['العشاء', 0, 2]].map(([n, b, a]) => `<tr><th scope="row">${n}</th><td>${b ? N(b) : '—'}</td><td>${a ? N(a) : '—'}</td></tr>`).join('')}
+          </tbody>
+          <tfoot><tr><th scope="row">المجموع</th><td colspan="2">${N(12)} ركعة</td></tr></tfoot>
+        </table>
       </section>
     </div>`;
   };
@@ -305,7 +306,16 @@
       <div class="time-row ${nx.key === k && t[k] && t[k] > now ? 'next' : ''} ${t[k] && t[k] <= now ? 'passed' : ''}">
         <span class="name">${ICON[PRAYER_ICON[k]]}${P.NAMES[k]}<span class="badge">القادمة</span></span>
         <span class="t">${fmtTime(t[k], loc.tz)}</span>
-      </div>`).join('');
+      </div>`).join('') + nightRows(now);
+  }
+  function nightRows(now) {
+    const n = P.night(loc, now);
+    const row = (icon, name, sub, at) => `
+      <div class="time-row night ${at <= now ? 'passed' : ''}">
+        <span class="name">${ICON[icon]}<span>${name}<small class="xs muted" style="display:block;line-height:1.3">${sub}</small></span></span>
+        <span class="t">${fmtTime(at, loc.tz)}</span>
+      </div>`;
+    return row('moon', 'منتصف الليل', 'نهاية وقت العشاء المختار', n.midnight) + row('stars', 'الثلث الأخير من الليل', 'وقت النزول الإلهي وإجابة الدعاء', n.lastThird);
   }
 
   pages.quran = () => {
@@ -319,7 +329,7 @@
         <div class="surah-grid">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why)).join('')}</div>
       </section>
       <section class="card">
-        <div class="row between"><h3>ختمة له</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
+        <div class="row between"><h3>ختمة القرآن</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
         <p class="small muted" style="margin:4px 0 12px">اضغط على الجزء لفتحه، واضغط مطوّلاً (أو مرتين) لتعليمه كمقروء.</p>
         <div class="progress" style="margin-bottom:12px"><i style="width:${juz.length / 30 * 100}%"></i></div>
         <div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `<button class="juz ${juz.includes(i + 1) ? 'done' : ''}" data-juz="${i + 1}" aria-label="الجزء ${i + 1}">${N(i + 1)}</button>`).join('')}</div>
@@ -401,7 +411,7 @@
       </section>
       <h3 class="dua-group">من القرآن والسنة</h3>
       ${duaCards(d => !d.g)}
-      <h3 class="dua-group">أدعية عامة</h3>
+      <h3 class="dua-group">أدعية عامة للأموات</h3>
       <p class="small muted" style="margin:-6px 0 0">أدعية صحيحة المعنى يُدعى بها للميت، وليست أحاديث بلفظها.</p>
       ${duaCards(d => d.g)}
     </div>`;
@@ -434,10 +444,10 @@
     $('#backBtn').hidden = route.name === 'home';
     $('#topbarTitle').textContent = TITLES[route.name];
     document.title = (TITLES[route.name] ? TITLES[route.name] + ' — ' : '') + 'مكتبة ' + S.name;
-    if (scrollTop) window.scrollTo(0, 0);
+    if (scrollTop) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (route.name === 'tasbeeh') updateRing();
-    const activeChip = $('.chips .chip.active');
-    if (activeChip) activeChip.scrollIntoView({ inline: 'center', block: 'nearest' });
+    // إظهار التصنيف المختار داخل شريطه أفقياً فقط — بدون تحريك الصفحة
+    $$('.chips').forEach(row => { const c = $('.chip.active', row); if (c && row.scrollWidth > row.clientWidth) row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; });
     if (deferredInstall) showInstallBtn();
     onScroll();
   }
@@ -512,7 +522,7 @@
       <h2 id="sheetTitle" style="margin-top:6px">مكتبة صدقة جارية</h2>
       <p class="muted small" style="margin:8px 0 0">صفحةٌ تذكاريّة للمرحوم<br><b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
       <ul class="clean">
-        <li>القرآن الكريم وختمة جماعية له</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
+        <li>القرآن الكريم وختمة</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
         <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية للميت من السنة وغيرها</li><li>التصدّق عنه — صدقة جارية</li>
       </ul>
       <button class="btn block" style="margin-top:20px" data-act="close-sheet">ابدأ التصفّح</button>
@@ -650,7 +660,7 @@
   function toggleJuz(n) {
     let j = store.get('juz', []);
     j = j.includes(n) ? j.filter(x => x !== n) : j.concat(n);
-    if (j.length === 30) { store.set('khatmat', store.get('khatmat', 0) + 1); j = []; toast('ختمت القرآن له — تقبّل الله'); vibrate([80, 60, 160]); }
+    if (j.length === 30) { store.set('khatmat', store.get('khatmat', 0) + 1); j = []; toast('ختمت القرآن — تقبّل الله'); vibrate([80, 60, 160]); }
     else vibrate(20);
     store.set('juz', j); render(false);
   }
@@ -691,7 +701,8 @@
   window.addEventListener('hashchange', () => render(true));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); if (loc.source === 'gps' && Date.now() - (loc.ts || 0) > 30 * 60000) requestGPS(false); } });
 
-  // التشغيل
+  // التشغيل — الصفحة تبدأ دائماً من أعلاها
+  try { history.scrollRestoration = 'manual'; } catch (e) { }
   render(true);
   setInterval(tick, 1000);
   initLocation();

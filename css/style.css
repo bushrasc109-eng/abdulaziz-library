@@ -317,3 +317,13 @@ select.field, input.field {
 
 .dua-group { margin-top: 26px; font-size: 21px; }
 .surah small:empty { display: none; }
+
+.rawatib-table { width: 100%; border-collapse: collapse; text-align: center; font-variant-numeric: tabular-nums; }
+.rawatib-table th, .rawatib-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
+.rawatib-table thead th { font-size: 14px; color: var(--muted); font-weight: 600; background: var(--bg-2); }
+.rawatib-table thead th:first-child { border-radius: 0 12px 12px 0; }
+.rawatib-table thead th:last-child { border-radius: 12px 0 0 12px; }
+.rawatib-table tbody th { text-align: start; font-weight: 600; }
+.rawatib-table td { color: var(--primary); font-weight: 700; font-size: 18px; }
+.rawatib-table tfoot th, .rawatib-table tfoot td { border-bottom: 0; font-size: 15px; color: var(--gold); }
+.time-row.night { background: var(--bg-2); }

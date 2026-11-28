@@ -113,6 +113,17 @@
     return cur || 'isha';
   }
 
+  /* منتصف الليل والثلث الأخير: الليل من المغرب إلى الفجر التالي */
+  function night(loc, now) {
+    const DAY = 86400000;
+    let start = forDay(loc, now).maghrib, end = forDay(loc, new Date(now.getTime() + DAY)).fajr;
+    const todayFajr = forDay(loc, now).fajr;
+    if (now < todayFajr) { start = forDay(loc, new Date(now.getTime() - DAY)).maghrib; end = todayFajr; }
+    const len = end - start;
+    const r = ms => new Date(Math.round(ms / 60000) * 60000);
+    return { midnight: r(start.getTime() + len / 2), lastThird: r(start.getTime() + len * 2 / 3) };
+  }
+
   /* اتجاه القبلة بالدرجات من الشمال */
   function qibla(lat, lng) {
     const kLat = 21.4225, kLng = 39.8262;
@@ -126,5 +137,5 @@
     return 2 * R * Math.asin(Math.sqrt(h));
   }
 
-  window.Prayer = { compute, forDay, next, current, qibla, hijri, ymdIn, distanceKm, methodFor, ORDER, NAMES, METHODS };
+  window.Prayer = { compute, forDay, next, current, night, qibla, hijri, ymdIn, distanceKm, methodFor, ORDER, NAMES, METHODS };
 })();
