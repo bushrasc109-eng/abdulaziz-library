@@ -261,7 +261,7 @@
         <a class="btn gold-btn" style="margin-top:16px;padding:0 36px" href="${S.donateUrl}" target="_blank" rel="noopener">تبرّع الآن</a>
         <div class="donate-options">
           <a class="donate-opt" href="${S.waterUrl}" target="_blank" rel="noopener">${ICON.drop}<b>سقيا الماء</b><span>تبرّع الآن</span></a>
-          <a class="donate-opt" href="${S.mosqueUrl}" target="_blank" rel="noopener">${ICON.mosque}<b>بناء المساجد</b><span>تبرّع الآن</span></a>
+          <a class="donate-opt" href="${S.mosqueUrl}" target="_blank" rel="noopener">${ICON.mosque}<b>العناية بالمساجد</b><span>تبرّع الآن</span></a>
         </div>
       </section>
     </div>
