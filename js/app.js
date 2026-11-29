@@ -423,8 +423,7 @@
         ${it.title ? `<div class="title">${it.title}</div>` : ''}
         <p class="text ${it.t.includes('﴿') ? 'q' : ''}">${it.t}</p>
         ${it.f ? `<p class="fadl">${it.f}</p>` : ''}
-        <div class="counter"><span class="small muted">${it.n > 1 ? `التكرار ${N(it.n)} مرات` : 'مرة واحدة'}</span><span class="count-btn" data-count>${st.r[i] === 0 ? ICON.check : N(st.r[i])}</span></div>
-        <div class="undo-row"><button class="undo-btn" data-act="dhikr-undo" aria-label="تراجع" title="تراجع" ${i === 0 && st.r[i] === it.n ? 'hidden' : ''}>${ICON.undo}</button></div>
+        <div class="counter"><span class="small muted">${it.n > 1 ? `التكرار ${N(it.n)} مرات` : 'مرة واحدة'}</span><span class="counter-actions"><button class="undo-btn" data-act="dhikr-undo" aria-label="تراجع" title="تراجع" ${i === 0 && st.r[i] === it.n ? 'hidden' : ''}>${ICON.undo}</button><span class="count-btn" data-count>${st.r[i] === 0 ? ICON.check : N(st.r[i])}</span></span></div>
       </article>`).join('')}
       <div class="card done-banner" data-bind="adhkar-finish" ${left === 0 ? '' : 'hidden'}>
         <div class="big">${ICON.heartFill}</div><h3>تقبّل الله منك</h3><p class="muted small">جعلها الله في ميزان حسناتك</p>

@@ -474,8 +474,9 @@ select.field, input.field {
 body.has-mini { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 90px); }
 
 /* زر «تراجع» الصغير داخل ورقة الذكر — في وضع ذكر واحد فقط */
-.undo-row { display: none; }
-.focus-mode .dhikr.current .undo-row { display: flex; justify-content: flex-end; margin-top: 10px; padding-inline-end: 8px; }
+.counter-actions { display: inline-flex; align-items: center; gap: 8px; }
+.undo-btn { display: none !important; }
+.focus-mode .dhikr.current .undo-btn:not([hidden]) { display: inline-grid !important; }
 .undo-btn { display: inline-grid; place-items: center; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-2); color: var(--muted); }
 .undo-btn svg { width: 22px; height: 22px; }
 .undo-btn[hidden] { display: none; }
