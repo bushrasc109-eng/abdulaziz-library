@@ -711,6 +711,37 @@
   function renderNotifySheet() { const sh = $('#sheet'); if (sh && !sh.hidden && sh.dataset.kind === 'notify') { const y = sh.scrollTop; sh.innerHTML = '<div class="grip"></div>' + notifySheetHTML(); sh.scrollTop = y; } }
   function openNotifySheet() { openSheet(notifySheetHTML()); $('#sheet').dataset.kind = 'notify'; }
 
+  /* ====================== روافد ====================== */
+  pages.rawafid = () => {
+    const r = S.rifqa;
+    const tile = (href, icon, title, sub, ext) => `<a class="rf-tile" href="${href}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${ICON[icon]}<b>${title}</b><span>${sub}</span></a>`;
+    return `
+    <div class="page-head"><h2>روافد</h2><p class="muted small">روافد خيرٍ تعينك على الطاعة</p></div>
+    <section class="rifqa-card">
+      <div class="rifqa-head">
+        <img src="${r.logo}" alt="" width="64" height="64">
+        <div><h3>${r.name}</h3><p>${r.about}</p></div>
+      </div>
+      <ul class="rifqa-feats">${r.features.map(f => `<li>${ICON.check}${f}</li>`).join('')}</ul>
+      <div class="rifqa-stores">
+        <a class="btn" href="${r.ios}" target="_blank" rel="noopener">حمّل للآيفون</a>
+        <a class="btn ghost" href="${r.android}" target="_blank" rel="noopener">حمّل للأندرويد</a>
+      </div>
+    </section>
+    <h3 class="rf-sec">المحتوى</h3>
+    <div class="rf-grid">
+      ${tile('#/posts', 'news', 'النشرات السابقة', 'كل المقالات')}
+      ${tile('#/duas', 'heart', 'ادعُ له', 'أدعية للميت')}
+      ${tile('#/adhkar?c=ruqyah', 'mosque', 'الرقية الشرعية', 'نص وصوت')}
+      ${tile(S.radioUrl, 'radio', 'إذاعة القرآن', 'بث مباشر', true)}
+    </div>
+    <h3 class="rf-sec">شارك واعرف أكثر</h3>
+    <div class="rf-grid">
+      ${tile('#/card', 'image', 'شارك كصورة', 'دعاء أو آية')}
+      <button class="rf-tile" data-act="intro">${ICON.book}<b>عن الصفحة</b><span>الصدقة الجارية</span></button>
+    </div>`;
+  };
+
   /* ====================== النشرات ====================== */
   const API = () => (S.pushApi || '').replace(/\/$/, '');
   const fmtDay = ms => new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms));
@@ -1008,7 +1039,7 @@
   }
 
   /* ====================== التوجيه ====================== */
-  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم' };
+  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم', rawafid: 'روافد' };
   let route = { name: 'home', params: {} };
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
@@ -1029,6 +1060,7 @@
     if (scrollTop) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (route.name === 'tasbeeh') updateRing();
     if (route.name === 'card') drawCard();
+    $('#rawafidBtn').classList.toggle('current', route.name === 'rawafid');
     if (route.name === 'home') loadActivePost();
     if (route.name === 'post') loadPostPage(route.params.id);
     if (route.name === 'posts') loadArchive();
@@ -1375,11 +1407,14 @@
   // الوضع الليلي
   const themeSaved = store.get('theme', null);
   if (themeSaved) document.documentElement.dataset.theme = themeSaved;
-  $('#themeBtn').addEventListener('click', () => {
-    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    const next = dark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next; store.set('theme', next);
+  const isDark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const syncThemeSwitch = () => $('#themeSwitch').setAttribute('aria-checked', String(isDark()));
+  $('#themeSwitch').addEventListener('click', e => {
+    e.stopPropagation();
+    const next = isDark() ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next; store.set('theme', next); syncThemeSwitch();
   });
+  syncThemeSwitch();
   function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').textContent = window.scrollY > 180 ? 'مكتبة ' + S.name : ''; }
   window.addEventListener('scroll', onScroll, { passive: true });
 

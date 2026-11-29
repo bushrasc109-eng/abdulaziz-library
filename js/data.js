@@ -6,6 +6,14 @@ window.SITE = {
   donateLabel: 'منصة إحسان',
   ruqyahAudio: 'audio/ruqyah.m4a',
   ruqyahDuration: 973,
+  rifqa: {
+    name: 'رِفقة القرآن',
+    logo: 'icons/rifqa.png',
+    about: 'تطبيق يعينك على المداومة على تلاوة القرآن الكريم مع أهلك وأصدقائك: أنشئ مجموعة ختمة، وحدّد الورد اليومي، وتابع إنجاز كل مشارك.',
+    features: ['مجموعات ختمة خاصة بالأهل والأصدقاء', 'ورد يومي ومتابعة إنجاز كل مشارك', 'تذكير المتأخرين عن وردهم'],
+    ios: 'https://apps.apple.com/app/id6835137255',
+    android: 'https://play.google.com/store/apps/details?id=app.refaqalquran.android'
+  },
   radioUrl: 'https://radioplus.sba.sa/live/4',
   waterUrl: 'https://ehsan.sa/donationcampaign/details/2505666',
   mosqueUrl: 'https://ehsan.sa/campaign/2CBBF9611D',
