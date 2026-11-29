@@ -418,13 +418,13 @@
     <div class="progress"><i data-bind="adhkar-bar" style="width:${(1 - left / total) * 100}%"></i></div>
     <div class="focus-toggle"><span><b>عرض ذكر واحد بخط كبير</b><span class="small muted" style="display:block">ينتقل تلقائياً للذكر التالي</span></span><button class="switch" role="switch" aria-checked="${focusOn()}" aria-label="عرض ذكر واحد" data-act="focus-toggle"></button></div>
     <div class="stack ${focusOn() ? 'focus-mode' : ''}" style="margin-top:16px" data-cat="${cat}">
-      <button class="btn ghost block focus-back" data-act="dhikr-prev" ${prevDhikrIdx(st) < 0 ? 'hidden' : ''}>${ICON.undo} الذكر السابق</button>
       ${items.map((it, i) => `
       <article class="card dhikr ${st.r[i] === 0 ? 'done' : ''} ${i === st.r.findIndex(x => x > 0) ? 'current' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="ذكر ${i + 1}، المتبقي ${st.r[i]}">
         ${it.title ? `<div class="title">${it.title}</div>` : ''}
         <p class="text ${it.t.includes('﴿') ? 'q' : ''}">${it.t}</p>
         ${it.f ? `<p class="fadl">${it.f}</p>` : ''}
         <div class="counter"><span class="small muted">${it.n > 1 ? `التكرار ${N(it.n)} مرات` : 'مرة واحدة'}</span><span class="count-btn" data-count>${st.r[i] === 0 ? ICON.check : N(st.r[i])}</span></div>
+        <div class="undo-row"><button class="undo-btn" data-act="dhikr-undo" aria-label="تراجع" title="تراجع" ${i === 0 && st.r[i] === it.n ? 'hidden' : ''}>${ICON.undo}</button></div>
       </article>`).join('')}
       <div class="card done-banner" data-bind="adhkar-finish" ${left === 0 ? '' : 'hidden'}>
         <div class="big">${ICON.heartFill}</div><h3>تقبّل الله منك</h3><p class="muted small">جعلها الله في ميزان حسناتك</p>
@@ -821,13 +821,14 @@
 
   // في وضع «ذكر واحد»: الذكر السابق للحالي (أو آخر ذكر إذا انتهت كلها)
   function prevDhikrIdx(st) { const cur = st.r.findIndex(x => x > 0); return cur === -1 ? st.r.length - 1 : cur - 1; }
-  function dhikrPrev(btn) {
-    const box = btn.closest('[data-cat]'), cat = box.dataset.cat, st = adhkarState(cat);
-    const p = prevDhikrIdx(st); if (p < 0) return;
-    if (st.r[p] === 0) st.r[p] = 1; // نرجّع آخر ضغطة فقط
+  function dhikrUndo(btn) {
+    const card = btn.closest('.dhikr'), box = btn.closest('[data-cat]'), cat = box.dataset.cat, st = adhkarState(cat);
+    const items = window.ADHKAR[cat].items, i = +card.dataset.i;
+    if (st.r[i] > 0 && st.r[i] < items[i].n) st.r[i]++;          // تراجع عن آخر ضغطة في نفس الذكر
+    else { const p = prevDhikrIdx(st); if (p < 0) return; if (st.r[p] === 0) st.r[p] = 1; } // الرجوع للذكر السابق
     store.set(`adhkar:${cat}`, st); vibrate(15);
     render(false);
-    const nb = $('[data-cat]'); if (nb) nb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (focusOn()) { const nb = $('[data-cat]'); if (nb) nb.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
   function dhikrTap(card) {
     const cat = card.parentElement.dataset.cat, i = +card.dataset.i;
@@ -842,12 +843,12 @@
     $('[data-bind="adhkar-done"]').textContent = N(st.r.filter(x => x === 0).length);
     if (st.r[i] === 0) {
       vibrate(40); card.classList.add('done');
-      const back = $('[data-act="dhikr-prev"]', card.parentElement); if (back) back.hidden = false;
       const nextIdx = st.r.findIndex(x => x > 0);
       $$('.dhikr', card.parentElement).forEach(c => c.classList.toggle('current', +c.dataset.i === nextIdx));
+      const nu = $(`.dhikr[data-i="${nextIdx}"] .undo-btn`, card.parentElement); if (nu) nu.hidden = false;
       if (focusOn()) setTimeout(() => card.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
       else { const next = card.nextElementSibling; if (next && next.classList.contains('dhikr')) setTimeout(() => next.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }
-    } else vibrate(10);
+    } else { vibrate(10); const u = $('.undo-btn', card); if (u) u.hidden = false; }
     if (left === 0) { const f = $('[data-bind="adhkar-finish"]'); f.hidden = false; setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
   }
 
@@ -913,7 +914,7 @@
       else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; $('#installArea').innerHTML = ''; }
       else if (a === 'dua-plus') { const c = store.get('duaCount', 0) + 1; store.set('duaCount', c); $('#duaCount').textContent = N(c); vibrate(20); toast('تقبّل الله دعاءك'); }
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
-      else if (a === 'dhikr-prev') dhikrPrev(act);
+      else if (a === 'dhikr-undo') dhikrUndo(act);
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
       else if (a === 'player-toggle') togglePlay();
       else if (a === 'player-back') seekBy(-15);
