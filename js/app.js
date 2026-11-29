@@ -40,6 +40,8 @@
     iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
     orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    news: '<svg viewBox="0 0 24 24"><path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M7.5 8h6M7.5 12h6M7.5 16h4"/></svg>',
+    lock: '<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M15 14l4-4-4-4"/><path d="M19 10h-9a5 5 0 0 0 0 10h1"/></svg>',
     play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>',
@@ -248,6 +250,7 @@
     <div class="stack" style="margin-top:22px">
       <div data-region="hero">${prayerHero(false)}</div>
       <a class="feature-link" href="#/duas">${ICON.heart}<span><h3>ادعُ له</h3><p>دعوةٌ في ظهر الغيب أعظم ما يُهدى للمؤمن</p></span>${ICON.chev}</a>
+      <div data-region="post">${postCardHTML(store.get('activePost', null))}</div>
       <section class="card" data-region="sunnah">
         <h2 style="font-size:21px;margin-bottom:12px">سنن هذا الوقت</h2>
         ${items.map(i => `<${i.href ? `a href="${i.href}" ${i.href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}` : 'div'} class="sunnah-item"><span class="ico">${ICON[i.icon]}</span><span><b>${i.title}</b><span>${i.sub}</span></span></${i.href ? 'a' : 'div'}>`).join('')}
@@ -624,6 +627,235 @@
   function renderNotifySheet() { const sh = $('#sheet'); if (sh && !sh.hidden && sh.dataset.kind === 'notify') { const y = sh.scrollTop; sh.innerHTML = '<div class="grip"></div>' + notifySheetHTML(); sh.scrollTop = y; } }
   function openNotifySheet() { openSheet(notifySheetHTML()); $('#sheet').dataset.kind = 'notify'; }
 
+  /* ====================== النشرات ====================== */
+  const API = () => (S.pushApi || '').replace(/\/$/, '');
+  const fmtDay = ms => new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms));
+  const fmtBody = t => esc(t).replace(/\n/g, '<br>');
+  const bgOf = id => (window.CardMaker.BGS.find(b => b.id === id) || window.CardMaker.BGS[0]);
+  async function apiGet(path) { const r = await fetch(API() + path); if (!r.ok) throw new Error(r.status); return r.json(); }
+
+  function postCardHTML(p, full) {
+    if (!p) return '';
+    const g = bgOf(p.bg).g;
+    const long = !full && p.body.length > 260;
+    const media = p.image
+      ? `<img class="post-img" src="${API() + p.image}" alt="" loading="lazy" crossorigin="anonymous">`
+      : `<div class="post-band" style="background:linear-gradient(160deg, ${g[0]}, ${g[1]})">${ICON.news}</div>`;
+    return `<article class="post-card ${full ? 'full' : ''}">
+      ${media}
+      <div class="post-content">
+        <span class="post-tag">${ICON.news} نشرة</span>
+        <h3>${esc(p.title)}</h3>
+        <p class="post-text ${long ? 'clamp' : ''}">${fmtBody(p.body)}</p>
+        <div class="post-foot">
+          <span class="xs muted">${fmtDay(p.start_at)}</span>
+          <span class="post-actions">
+            ${long ? `<a class="link-btn" href="#/post/${p.id}">اقرأ المزيد</a>` : ''}
+            <button class="post-share" data-post-share="${p.id}" aria-label="مشاركة النشرة كصورة" title="مشاركة كصورة">${ICON.share}</button>
+          </span>
+        </div>
+      </div>
+    </article>
+    ${full ? '' : `<p class="center" style="margin:8px 0 0"><a class="link-btn" href="#/posts">النشرات السابقة</a></p>`}`;
+  }
+  const postCache = {};
+  async function loadActivePost() {
+    if (!API()) return;
+    try {
+      const { post } = await apiGet('/posts/active');
+      const prev = store.get('activePost', null);
+      store.set('activePost', post);
+      if (post) postCache[post.id] = post;
+      const reg = $('[data-region="post"]');
+      if (reg && JSON.stringify(prev) !== JSON.stringify(post)) reg.innerHTML = postCardHTML(post);
+      if (post) preparePostShare(post);
+    } catch (e) { }
+  }
+  pages.post = (params) => `<div class="page-head"><h2>نشرة</h2></div><div data-region="post-full"><p class="center muted">جارٍ التحميل…</p></div>
+    <p class="center"><a class="link-btn" href="#/posts">كل النشرات</a></p>`;
+  async function loadPostPage(id) {
+    const box = $('[data-region="post-full"]'); if (!box) return;
+    try {
+      const post = postCache[id] || (await apiGet('/posts/' + id)).post;
+      postCache[id] = post;
+      box.innerHTML = postCardHTML(post, true);
+      $('#topbarTitle').textContent = post.title;
+      preparePostShare(post);
+    } catch (e) { box.innerHTML = '<p class="center muted">النشرة غير متاحة.</p>'; }
+  }
+  pages.posts = () => `<div class="page-head"><h2>النشرات</h2></div><div data-region="archive"><p class="center muted">جارٍ التحميل…</p></div>`;
+  async function loadArchive() {
+    const box = $('[data-region="archive"]'); if (!box) return;
+    try {
+      const [{ post }, { posts }] = await Promise.all([apiGet('/posts/active'), apiGet('/posts/archive')]);
+      const item = p => `<a class="archive-item" href="#/post/${p.id}"><b>${esc(p.title)}</b><span class="small muted">${fmtDay(p.start_at)}</span><span class="archive-excerpt">${esc(p.body.slice(0, 120))}${p.body.length > 120 ? '…' : ''}</span></a>`;
+      [post, ...posts].filter(Boolean).forEach(p => postCache[p.id] = p);
+      box.innerHTML = (post ? `<h3 class="dua-group" style="margin-top:0">النشرة الحالية</h3>${postCardHTML(post, true)}` : '')
+        + `<h3 class="dua-group">النشرات السابقة</h3>`
+        + (posts.length ? `<div class="stack">${posts.map(item).join('')}</div>` : '<p class="center muted">لا توجد نشرات سابقة بعد.</p>');
+    } catch (e) { box.innerHTML = '<p class="center muted">تعذّر تحميل النشرات — تحقق من الإنترنت.</p>'; }
+  }
+
+  // مشاركة النشرة كصورة: تُجهَّز الصورة مسبقاً لتفتح المشاركة فوراً عند الضغط
+  const postBlobs = {};
+  async function buildPostBlob(p) {
+    await window.CardMaker.ready();
+    let img = null;
+    if (p.image) img = await new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = API() + p.image; });
+    const c = document.createElement('canvas');
+    const label = p.title.length > 34 ? p.title.slice(0, 33) + '…' : p.title;
+    const text = p.body.replace(/\s+/g, ' ').trim();
+    window.CardMaker.draw(c, { kind: 'post', label, text: text.length > 330 ? text.slice(0, 329) + '…' : text, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: (location.host + location.pathname).replace(/\/$/, ''), image: img });
+    return new Promise(r => c.toBlob(r, 'image/png'));
+  }
+  function preparePostShare(p) { if (!postBlobs[p.id]) postBlobs[p.id] = buildPostBlob(p).catch(() => null); }
+  async function sharePost(id) {
+    const p = postCache[id] || store.get('activePost', null); if (!p) return;
+    preparePostShare(p);
+    const blob = await postBlobs[id]; if (!blob) { toast('تعذّر تجهيز الصورة'); return; }
+    const file = new File([blob], 'نشرة.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    saveBlob(blob);
+  }
+
+  /* ---------- لوحة الأدمن ---------- */
+  const adminToken = () => { const t = store.get('adminToken', null); return t && t.exp > Date.now() ? t.token : null; };
+  async function adminApi(path, opts = {}) {
+    const r = await fetch(API() + path, Object.assign({}, opts, { headers: Object.assign({ authorization: 'Bearer ' + adminToken() }, opts.headers || {}) }));
+    if (r.status === 401) { store.set('adminToken', null); render(false); throw new Error('unauthorized'); }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || r.status);
+    return data;
+  }
+  pages.admin = () => adminToken()
+    ? `<div class="page-head"><h2>لوحة التحكم</h2><p class="muted small">إدارة النشرات</p></div>
+       <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-act="admin-new">${ICON.news} نشرة جديدة</button><button class="btn ghost sm" data-act="admin-logout">تسجيل الخروج</button></div>
+       <div data-region="admin-list" style="margin-top:18px"><p class="center muted">جارٍ التحميل…</p></div>`
+    : `<div class="page-head"><h2>لوحة التحكم</h2><p class="muted small">خاصة بمن يضيف النشرات</p></div>
+       <section class="card admin-login">
+         <div class="center gold">${ICON.lock}</div>
+         <label class="field-label" for="adminPass">كلمة المرور</label>
+         <input class="field" id="adminPass" type="password" autocomplete="current-password">
+         <button class="btn block" style="margin-top:14px" data-act="admin-login">دخول</button>
+         <p class="xs muted center" id="adminMsg" style="margin:10px 0 0"></p>
+       </section>`;
+  async function adminLogin() {
+    const pass = $('#adminPass') && $('#adminPass').value; const msg = $('#adminMsg');
+    if (!pass) return;
+    try {
+      const r = await fetch(API() + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pass }) });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 429) { msg.textContent = 'محاولات كثيرة — حاول بعد ربع ساعة'; return; }
+      if (!r.ok) { msg.textContent = 'كلمة المرور غير صحيحة'; return; }
+      store.set('adminToken', { token: d.token, exp: Date.now() + (d.days || 30) * 86400000 - 60000 });
+      render(false);
+    } catch (e) { msg.textContent = 'تعذّر الاتصال — تحقق من الإنترنت'; }
+  }
+  let adminPosts = [];
+  function postStatus(p, now) {
+    if (p.hidden) return ['مخفية', 'st-hidden'];
+    if (p.start_at > now) return ['مجدولة', 'st-scheduled'];
+    if (p.end_at <= now) return ['منتهية', 'st-ended'];
+    return ['معروضة الآن', 'st-active'];
+  }
+  async function loadAdmin() {
+    const box = $('[data-region="admin-list"]'); if (!box) return;
+    try {
+      const { posts, now } = await adminApi('/admin/posts');
+      adminPosts = posts;
+      box.innerHTML = posts.length ? `<div class="stack">${posts.map(p => { const [st, cls] = postStatus(p, now); return `
+        <article class="card admin-post">
+          <div class="row between"><b>${esc(p.title)}</b><span class="st ${cls}">${st}</span></div>
+          <p class="small muted" style="margin:6px 0">من ${fmtDay(p.start_at)} إلى ${fmtDay(p.end_at)}${p.notified ? ' • أُرسل إشعار' : ''}</p>
+          <div class="admin-actions">
+            <button class="btn sm ghost" data-post-edit="${p.id}">تعديل</button>
+            <button class="btn sm ghost" data-post-hide="${p.id}">${p.hidden ? 'إظهار' : 'إخفاء'}</button>
+            <button class="btn sm ghost danger" data-post-del="${p.id}">حذف</button>
+          </div>
+        </article>`; }).join('')}</div>` : '<p class="center muted">لا توجد نشرات بعد — اضغط «نشرة جديدة».</p>';
+    } catch (e) { if (e.message !== 'unauthorized') box.innerHTML = '<p class="center muted">تعذّر التحميل — تحقق من الإنترنت.</p>'; }
+  }
+  let editing = {};
+  const toLocalInput = ms => { const d = new Date(ms); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+  function openPostEditor(id) {
+    const p = id ? adminPosts.find(x => x.id === id) : null;
+    editing = p ? { id: p.id, image_id: p.image_id, bg: p.bg, days: Math.round((p.end_at - p.start_at) / 86400000), hidden: p.hidden, notified: p.notified }
+      : { id: 0, image_id: null, bg: 'navy', days: 14, hidden: 0 };
+    openSheet(`<h2 id="sheetTitle" class="center">${p ? 'تعديل النشرة' : 'نشرة جديدة'}</h2>
+      <div class="admin-form">
+        <label class="field-label" for="pTitle">العنوان</label>
+        <input class="field" id="pTitle" maxlength="140" value="${p ? esc(p.title) : ''}">
+        <label class="field-label" for="pBody">نص المقال</label>
+        <textarea class="field" id="pBody" rows="8">${p ? esc(p.body) : ''}</textarea>
+        <label class="field-label">صورة (اختياري)</label>
+        <div id="pImageBox"></div>
+        <input type="file" id="pImage" accept="image/*" class="field" style="padding-top:10px">
+        <label class="field-label">الخلفية (تُستخدم في صورة المشاركة وإذا ما فيه صورة)</label>
+        <div class="bg-swatches">${window.CardMaker.BGS.map(b => `<button class="swatch ${b.id === editing.bg ? 'active' : ''}" data-post-bg="${b.id}" style="background:linear-gradient(160deg, ${b.g[0]}, ${b.g[1]})" aria-label="خلفية ${b.name}"><span>${b.name}</span></button>`).join('')}</div>
+        <label class="field-label" for="pStart">تبدأ في</label>
+        <input class="field" id="pStart" type="datetime-local" value="${toLocalInput(p ? p.start_at : Date.now())}">
+        <label class="field-label">مدة العرض</label>
+        <div class="chips wrap">${[3, 7, 14, 30].map(d => `<button class="chip ${editing.days === d ? 'active' : ''}" data-post-days="${d}">${N(d)} أيام</button>`).join('')}</div>
+        <div class="row" style="margin-top:8px"><input class="field" id="pDays" type="number" min="1" max="365" value="${editing.days}" style="max-width:110px"><span class="small muted">يوم</span></div>
+        ${p && p.notified ? '<p class="small muted">أُرسل إشعار لهذه النشرة من قبل.</p>' : `<label class="check-row"><input type="checkbox" id="pNotify"> أرسل إشعاراً للمشتركين عند بدء النشرة</label>`}
+        <button class="btn block" style="margin-top:16px" data-act="admin-save">${p ? 'حفظ التعديل' : 'نشر'}</button>
+        <button class="btn ghost block" style="margin-top:8px" data-act="close-sheet">إلغاء</button>
+        <p class="xs muted center" id="pMsg" style="margin:8px 0 0"></p>
+      </div>`);
+    renderEditorImage();
+  }
+  function renderEditorImage() {
+    const box = $('#pImageBox'); if (!box) return;
+    const src = editing.blob ? URL.createObjectURL(editing.blob) : editing.image_id ? API() + '/img/' + editing.image_id : null;
+    box.innerHTML = src ? `<div class="img-preview"><img src="${src}" alt=""><button class="btn sm ghost" data-act="admin-remove-image">إزالة الصورة</button></div>` : '';
+  }
+  async function resizeImage(file) {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+    const max = 1280, s = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    for (const q of [0.85, 0.75, 0.65, 0.55, 0.45]) { const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (b && b.size < 900 * 1024) return b; }
+    throw new Error('too_large');
+  }
+  async function pickImage(file) {
+    const msg = $('#pMsg');
+    try { msg.textContent = 'جارٍ تجهيز الصورة…'; editing.blob = await resizeImage(file); editing.image_id = null; msg.textContent = ''; renderEditorImage(); }
+    catch (e) { msg.textContent = 'تعذّر قراءة الصورة — جرّب صورة أخرى'; }
+  }
+  async function savePost() {
+    const msg = $('#pMsg'), btn = $('[data-act="admin-save"]');
+    const title = $('#pTitle').value.trim(), body = $('#pBody').value.trim();
+    if (!title || !body) { msg.textContent = 'اكتب العنوان والنص'; return; }
+    const start = new Date($('#pStart').value).getTime();
+    if (!isFinite(start)) { msg.textContent = 'حدّد تاريخ البداية'; return; }
+    btn.disabled = true; msg.textContent = 'جارٍ الحفظ…';
+    try {
+      if (editing.blob) {
+        const up = await adminApi('/admin/upload', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: editing.blob });
+        editing.image_id = up.id; editing.blob = null;
+      }
+      const notify = !!($('#pNotify') && $('#pNotify').checked);
+      await adminApi('/admin/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: editing.id, title, body, image_id: editing.image_id, bg: editing.bg, start_at: start, days: editing.days, hidden: editing.hidden, notify }) });
+      closeSheet(); toast(editing.id ? 'تم حفظ التعديل' : (start > Date.now() ? 'تمت جدولة النشرة' : 'تم نشر النشرة'));
+      store.set('activePost', null); loadAdmin();
+    } catch (e) { msg.textContent = 'تعذّر الحفظ — حاول مرة أخرى'; btn.disabled = false; }
+  }
+  async function togglePostHidden(id) {
+    const p = adminPosts.find(x => x.id === id); if (!p) return;
+    try {
+      await adminApi('/admin/posts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, title: p.title, body: p.body, image_id: p.image_id, bg: p.bg, start_at: p.start_at, days: Math.round((p.end_at - p.start_at) / 86400000), hidden: !p.hidden }) });
+      toast(p.hidden ? 'أصبحت النشرة ظاهرة' : 'تم إخفاء النشرة'); loadAdmin();
+    } catch (e) { toast('تعذّر التعديل'); }
+  }
+  async function deletePost(id) {
+    const p = adminPosts.find(x => x.id === id); if (!p) return;
+    if (!confirm('حذف النشرة «' + p.title + '» نهائياً؟')) return;
+    try { await adminApi('/admin/posts/' + id, { method: 'DELETE' }); toast('تم حذف النشرة'); loadAdmin(); } catch (e) { toast('تعذّر الحذف'); }
+  }
+
   /* ====================== شارك كصورة ====================== */
   const CARD_KINDS = {
     dua: { label: 'دعاء', tab: 'دعاء', list: () => window.DUAS },
@@ -692,13 +924,14 @@
   }
 
   /* ====================== التوجيه ====================== */
-  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة' };
+  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم' };
   let route = { name: 'home', params: {} };
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
     const [path, qs] = h.split('?');
     const params = {};
     (qs || '').split('&').filter(Boolean).forEach(p => { const [k, v] = p.split('='); params[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
+    const pm = path.match(/^post\/(\d+)$/); if (pm) return { name: 'post', params: Object.assign(params, { id: pm[1] }) };
     return { name: pages[path] ? path : 'home', params };
   }
   function render(scrollTop = true) {
@@ -712,6 +945,10 @@
     if (scrollTop) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (route.name === 'tasbeeh') updateRing();
     if (route.name === 'card') drawCard();
+    if (route.name === 'home') loadActivePost();
+    if (route.name === 'post') loadPostPage(route.params.id);
+    if (route.name === 'posts') loadArchive();
+    if (route.name === 'admin') loadAdmin();
     updatePlayerUI();
     // إظهار التصنيف المختار داخل شريطه أفقياً فقط — بدون تحريك الصفحة
     $$('.chips').forEach(row => { const c = $('.chip.active', row); if (c && row.scrollWidth > row.clientWidth) row.scrollLeft = c.offsetLeft - (row.clientWidth - c.offsetWidth) / 2; });
@@ -919,6 +1156,11 @@
       else if (a === 'player-back') seekBy(-15);
       else if (a === 'player-fwd') seekBy(15);
       else if (a === 'player-close') closePlayer();
+      else if (a === 'admin-login') adminLogin();
+      else if (a === 'admin-logout') { store.set('adminToken', null); render(false); }
+      else if (a === 'admin-new') openPostEditor(null);
+      else if (a === 'admin-save') savePost();
+      else if (a === 'admin-remove-image') { editing.image_id = null; editing.blob = null; renderEditorImage(); }
       else if (a === 'card-share') shareCardImage();
       else if (a === 'notify-sheet') openNotifySheet();
       else if (a === 'notify-toggle') toggleNotify();
@@ -939,6 +1181,12 @@
     const no = t.closest('[data-notify-offset]'); if (no) { updateNotifyPrefs(p => { const o = +no.dataset.notifyOffset; p.offsets = p.offsets.includes(o) ? p.offsets.filter(x => x !== o) : p.offsets.concat(o); if (!p.offsets.length) p.offsets = [0]; }); return; }
     const np = t.closest('[data-notify-prayer]'); if (np) { updateNotifyPrefs(p => { const k = np.dataset.notifyPrayer; p.prayers = p.prayers.includes(k) ? p.prayers.filter(x => x !== k) : p.prayers.concat(k); }); return; }
     const nx = t.closest('[data-notify-extra]'); if (nx) { updateNotifyPrefs(p => { const k = nx.dataset.notifyExtra; p[k] = !p[k]; }); return; }
+    const ps = t.closest('[data-post-share]'); if (ps) { sharePost(+ps.dataset.postShare); return; }
+    const pe = t.closest('[data-post-edit]'); if (pe) { openPostEditor(+pe.dataset.postEdit); return; }
+    const ph = t.closest('[data-post-hide]'); if (ph) { togglePostHidden(+ph.dataset.postHide); return; }
+    const pd = t.closest('[data-post-del]'); if (pd) { deletePost(+pd.dataset.postDel); return; }
+    const pb = t.closest('[data-post-bg]'); if (pb) { editing.bg = pb.dataset.postBg; $$('[data-post-bg]').forEach(x => x.classList.toggle('active', x === pb)); return; }
+    const pdays = t.closest('[data-post-days]'); if (pdays) { editing.days = +pdays.dataset.postDays; $('#pDays').value = editing.days; $$('[data-post-days]').forEach(x => x.classList.toggle('active', x === pdays)); return; }
     const ck = t.closest('[data-card-kind]'); if (ck) { const k = ck.dataset.cardKind; setCard({ kind: k, i: k === 'dua' ? Math.max(0, window.DUAS.findIndex(d => d.t.startsWith('اللهم اجعل قبره روضةً'))) : 0 }); return; }
     const cb = t.closest('[data-card-bg]'); if (cb) { setCard({ bg: cb.dataset.cardBg }); return; }
     const cs = t.closest('[data-card-size]'); if (cs) { setCard({ size: cs.dataset.cardSize }); return; }
@@ -989,11 +1237,14 @@
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'cardText') { setCard({ i: +e.target.value }); return; }
+    if (e.target.id === 'pImage' && e.target.files[0]) { pickImage(e.target.files[0]); return; }
+    if (e.target.id === 'pDays') { editing.days = Math.max(1, +e.target.value || 14); $$('[data-post-days]').forEach(x => x.classList.toggle('active', +x.dataset.postDays === editing.days)); return; }
     if (e.target.matches('[data-player-seek]')) { const a = audioEl(); const d = a.duration || S.ruqyahDuration; a.currentTime = d * (+e.target.value / 1000); updatePlayerUI(); return; }
     if (e.target.id === 'tPhrase') { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.p = +e.target.value; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeSheet();
+    if (e.key === 'Enter' && e.target.id === 'adminPass') { e.preventDefault(); adminLogin(); }
     if (route.name === 'tasbeeh' && (e.key === ' ' || e.key === 'Enter') && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); tasbeehTap(); }
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.classList.contains('dhikr')) { e.preventDefault(); dhikrTap(document.activeElement); }
   });

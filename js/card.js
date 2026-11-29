@@ -90,7 +90,8 @@
     const [W, H] = SIZES[opts.size] || SIZES.story;
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const bg = BGS.find(b => b.id === opts.bg) || BGS[0];
+    let bg = BGS.find(b => b.id === opts.bg) || BGS[0];
+    if (opts.image) bg = { ...bg, id: 'photo', fg: '#ffffff', accent: '#cfeee6', pattern: 'none' };
     const story = opts.size !== 'square';
 
     // الخلفية
@@ -100,6 +101,14 @@
     const glow = ctx.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, W * 0.8);
     glow.addColorStop(0, rgba('#ffffff', 0.08)); glow.addColorStop(1, rgba('#ffffff', 0));
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    if (opts.image) {
+      // صورة النشرة تغطي البطاقة مع طبقة داكنة لوضوح النص
+      const im = opts.image, s = Math.max(W / im.width, H / im.height);
+      ctx.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+      const shade = ctx.createLinearGradient(0, 0, 0, H);
+      shade.addColorStop(0, 'rgba(8,18,32,.55)'); shade.addColorStop(0.5, 'rgba(8,18,32,.7)'); shade.addColorStop(1, 'rgba(8,18,32,.85)');
+      ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
+    }
     drawPattern(ctx, W, H, bg);
 
     // إطار داخلي
