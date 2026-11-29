@@ -414,6 +414,7 @@
     const total = items.reduce((a, i) => a + i.n, 0), left = st.r.reduce((a, b) => a + b, 0);
     return `
     <div class="page-head"><h2>الأذكار</h2><p class="muted small">اضغط على الذكر للعدّ — يُحفظ تقدّمك لليوم</p></div>
+    ${dhikrButtonHTML()}
     <div class="chips" role="tablist">${Object.entries(window.ADHKAR).map(([k, v]) => `<a role="tab" aria-selected="${k === cat}" class="chip ${k === cat ? 'active' : ''}" href="#/adhkar?c=${k}">${v.label}</a>`).join('')}</div>
     <div class="row between" style="margin:12px 0 6px"><span class="small muted"><span data-bind="adhkar-done">${N(items.filter((_, i) => st.r[i] === 0).length)}</span> من ${N(items.length)}</span><button class="link-btn" data-act="adhkar-reset" data-cat="${cat}">${'إعادة'}</button></div>
     ${cat === 'ruqyah' ? playerCardHTML() : ''}
@@ -537,7 +538,13 @@
 
   /* ====================== تنبيهات الأذان والأذكار ====================== */
   const NOTIFY_DEFAULT = { prayers: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'], offsets: [0], morning: true, evening: true, kahf: true, night: false };
-  function notifyState() { const s = store.get('notify', {}); return { on: !!s.on, prefs: Object.assign({}, NOTIFY_DEFAULT, s.prefs || {}) }; }
+  const DHIKR_DEFAULT = { on: false, every: 3, from: 8, to: 22, types: ['tasbih', 'tahmid', 'salawat'], hajj: true };
+  function notifyState() { const s = store.get('notify', {}); return { on: !!s.on, prefs: Object.assign({}, NOTIFY_DEFAULT, s.prefs || {}), dhikr: Object.assign({}, DHIKR_DEFAULT, s.dhikr || {}) }; }
+  // ما يُرسل للخادم: تنبيهات الصلاة (إن كانت مفعّلة) + تذكير الذكر (إن كان مفعّلاً)
+  function serverPrefs(st) {
+    const base = st.on ? st.prefs : { prayers: [], offsets: [0], morning: false, evening: false, kahf: false, night: false };
+    return Object.assign({}, base, { dhikr: st.dhikr.on ? st.dhikr : null });
+  }
   function setNotifyState(s) { store.set('notify', s); }
   const isStandalone = () => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
   const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -554,18 +561,18 @@
   }
   async function currentSub() { try { const reg = await navigator.serviceWorker.getRegistration(); return reg ? reg.pushManager.getSubscription() : null; } catch (e) { return null; } }
   async function syncNotify() {
-    const st = notifyState(); if (!st.on || !S.pushApi) return;
+    const st = notifyState(); if (!(st.on || st.dhikr.on) || !S.pushApi) return;
     const reg = await getRegistration();
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(S.vapidPublicKey) });
-    await pushApi('/subscribe', { sub: sub.toJSON(), loc: { lat: loc.lat, lng: loc.lng, tz: loc.tz, country: loc.country || '', name: loc.name || '' }, prefs: st.prefs });
+    await pushApi('/subscribe', { sub: sub.toJSON(), loc: { lat: loc.lat, lng: loc.lng, tz: loc.tz, country: loc.country || '', name: loc.name || '' }, prefs: serverPrefs(st) });
   }
   let syncT;
   function syncNotifySoon() { clearTimeout(syncT); syncT = setTimeout(() => syncNotify().catch(() => toast('تعذّر حفظ إعدادات التنبيه — تحقق من الإنترنت')), 600); }
   function updateNotifyPrefs(fn) {
     const st = notifyState(); fn(st.prefs); setNotifyState(st);
     renderNotifySheet();
-    if (st.on) syncNotifySoon();
+    if (st.on || st.dhikr.on) syncNotifySoon();
   }
   let notifyBusy = false;
   async function toggleNotify() {
@@ -580,16 +587,93 @@
         await syncNotify();
         toast('تم تفعيل التنبيهات');
       } else {
-        const sub = await currentSub();
-        if (sub) { try { await pushApi('/unsubscribe', { endpoint: sub.endpoint }); } catch (e) { } try { await sub.unsubscribe(); } catch (e) { } }
         st.on = false; setNotifyState(st);
-        toast('تم إيقاف التنبيهات');
+        if (st.dhikr.on) await syncNotify(); else await dropSubscription();
+        toast('تم إيقاف تنبيهات الأذان');
       }
     } catch (e) {
       st.on = false; setNotifyState(st);
       toast('تعذّر تفعيل التنبيهات — حاول مرة أخرى');
     } finally { notifyBusy = false; renderNotifySheet(); refreshAll(); }
   }
+  async function dropSubscription() {
+    const sub = await currentSub();
+    if (sub) { try { await pushApi('/unsubscribe', { endpoint: sub.endpoint }); } catch (e) { } try { await sub.unsubscribe(); } catch (e) { } }
+  }
+
+  /* ---------- تذكير الذكر الدوري ---------- */
+  const DHIKR_TYPES = [['tasbih', 'التسبيح'], ['tahmid', 'التحميد'], ['tahlil', 'التهليل'], ['takbir', 'التكبير'], ['istighfar', 'الاستغفار'], ['salawat', 'الصلاة على النبي ﷺ'], ['hawqala', 'لا حول ولا قوة إلا بالله']];
+  const EVERY_LABEL = { 1: 'كل ساعة', 2: 'كل ساعتين', 3: 'كل ٣ ساعات', 4: 'كل ٤ ساعات', 6: 'كل ٦ ساعات' };
+  const hourLabel = h => { const hh = h % 24, p = hh < 12 ? 'ص' : 'م', d = hh % 12 || 12; return h === 24 ? '١٢ منتصف الليل' : `${N(d)} ${p}`; };
+  function pushGateHTML() {
+    if (!pushSupported()) return `<div class="notify-msg">${isIOS ? 'جهازك أو متصفحك لا يدعم الإشعارات. حدّث نظام الآيفون (iOS 16.4 أو أحدث) ثم أضف الموقع للشاشة الرئيسية.' : 'متصفحك لا يدعم الإشعارات. جرّب متصفح Chrome.'}</div>`;
+    if (isIOS && !isStandalone()) return `<div class="notify-msg"><b>خطوة واحدة قبل التفعيل</b><br>في الآيفون تعمل التنبيهات بعد إضافة الموقع للشاشة الرئيسية:<ol class="install-steps">${installSteps('ios')}</ol>ثم افتح الموقع من الأيقونة الجديدة وفعّل التذكير من هنا.</div>`;
+    if (!S.pushApi) return `<div class="notify-msg">خدمة التنبيهات قيد التجهيز، وستعمل قريباً بإذن الله.</div>`;
+    return '';
+  }
+  function dhikrSheetHTML() {
+    const st = notifyState(), d = st.dhikr;
+    const head = `<h2 id="sheetTitle" class="center">تذكير بالذكر</h2>
+      <p class="center muted small" style="margin:4px 0 14px">إشعار لطيف بذكرٍ وفضله، يصلك حتى لو كان الموقع مغلقاً</p>`;
+    const gate = pushGateHTML(); if (gate) return head + gate;
+    const denied = Notification.permission === 'denied';
+    const chip = (attr, val, on, label) => `<button class="chip ${on ? 'active' : ''}" ${attr}="${val}" aria-pressed="${on}">${label}</button>`;
+    const hours = (sel, from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map(h => `<option value="${h}" ${h === sel ? 'selected' : ''}>${hourLabel(h)}</option>`).join('');
+    return head + `
+      <div class="notify-row main"><span><b>تذكيرني بالذكر</b><span class="small muted" style="display:block">${d.on ? `مفعّل — ${EVERY_LABEL[d.every]}` : 'متوقف'}</span></span>
+        <button class="switch" role="switch" aria-checked="${d.on}" aria-label="تذكيرني بالذكر" data-act="dhikr-toggle" ${notifyBusy ? 'disabled' : ''}></button></div>
+      ${denied ? '<div class="notify-msg">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح أو الجوال ثم ارجع هنا.</div>' : ''}
+      <div class="${d.on ? '' : 'notify-off'}">
+        <h3 class="notify-h">كل كم يذكّرك؟</h3>
+        <div class="chips wrap">${[1, 2, 3, 4, 6].map(n => chip('data-dhikr-every', n, d.every === n, EVERY_LABEL[n])).join('')}</div>
+        <h3 class="notify-h">في أي وقت من اليوم؟</h3>
+        <div class="row" style="flex-wrap:wrap">
+          <label class="small">من <select class="field time-sel" id="dFrom">${hours(d.from, 0, 23)}</select></label>
+          <label class="small">إلى <select class="field time-sel" id="dTo">${hours(d.to, 1, 24)}</select></label>
+        </div>
+        <p class="xs muted" style="margin:6px 0 0">ما يصلك تذكير خارج هذا الوقت، ولا يتزامن مع وقت الأذان.</p>
+        <h3 class="notify-h">بماذا يذكّرك؟</h3>
+        <div class="chips wrap">${DHIKR_TYPES.map(([k, l]) => chip('data-dhikr-type', k, d.types.includes(k), l)).join('')}</div>
+        <p class="xs muted" style="margin:6px 0 0">يتنقّل بين اختياراتك، وكل تذكير معه فضل الذكر من السنة.</p>
+        <div class="notify-row" style="margin-top:12px"><span><b>تكبيرات عشر ذي الحجة</b><span class="small muted" style="display:block">من ١ إلى ١٣ ذي الحجة يصير التذكير بالتكبير تلقائياً</span></span>
+          <button class="switch" role="switch" aria-checked="${!!d.hajj}" aria-label="تكبيرات عشر ذي الحجة" data-dhikr-hajj></button></div>
+        ${d.on ? `<button class="btn ghost block" style="margin-top:16px" data-act="notify-test">${ICON.bell} أرسل تنبيهاً تجريبياً</button>` : ''}
+      </div>`;
+  }
+  function renderDhikrSheet() { const sh = $('#sheet'); if (sh && !sh.hidden && sh.dataset.kind === 'dhikr') { const y = sh.scrollTop; sh.innerHTML = '<div class="grip"></div>' + dhikrSheetHTML(); sh.scrollTop = y; } }
+  function openDhikrSheet() { openSheet(dhikrSheetHTML()); $('#sheet').dataset.kind = 'dhikr'; }
+  function updateDhikr(fn) {
+    const st = notifyState(); fn(st.dhikr); setNotifyState(st);
+    renderDhikrSheet(); refreshDhikrButton();
+    if (st.dhikr.on) syncNotifySoon();
+  }
+  function dhikrButtonHTML() {
+    const d = notifyState().dhikr;
+    return `<button class="dhikr-remind ${d.on ? 'on' : ''}" data-act="dhikr-sheet">${ICON.bell}<span>${d.on ? `تذكير الذكر مفعّل — ${EVERY_LABEL[d.every]}` : 'ذكّرني بالذكر خلال اليوم'}</span></button>`;
+  }
+  function refreshDhikrButton() { const b = $('.dhikr-remind'); if (b) b.outerHTML = dhikrButtonHTML(); }
+  async function toggleDhikr() {
+    if (notifyBusy) return;
+    const st = notifyState();
+    notifyBusy = true; renderDhikrSheet();
+    try {
+      if (!st.dhikr.on) {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') { toast('لم يُسمح بالإشعارات — فعّلها من إعدادات الجوال'); return; }
+        st.dhikr.on = true; setNotifyState(st);
+        await syncNotify();
+        toast('تم تفعيل تذكير الذكر');
+      } else {
+        st.dhikr.on = false; setNotifyState(st);
+        if (st.on) await syncNotify(); else await dropSubscription();
+        toast('تم إيقاف تذكير الذكر');
+      }
+    } catch (e) {
+      st.dhikr.on = false; setNotifyState(st);
+      toast('تعذّر تفعيل التذكير — حاول مرة أخرى');
+    } finally { notifyBusy = false; renderDhikrSheet(); refreshDhikrButton(); }
+  }
+
   async function testNotify() {
     const sub = await currentSub(); if (!sub) return;
     try { const r = await pushApi('/test', { endpoint: sub.endpoint }); toast(r.ok ? 'أُرسل تنبيه تجريبي — سيصلك خلال ثوانٍ' : 'تعذّر إرسال التنبيه التجريبي'); }
@@ -1165,6 +1249,8 @@
       else if (a === 'notify-sheet') openNotifySheet();
       else if (a === 'notify-toggle') toggleNotify();
       else if (a === 'notify-test') testNotify();
+      else if (a === 'dhikr-sheet') openDhikrSheet();
+      else if (a === 'dhikr-toggle') toggleDhikr();
       else if (a === 'card-save') cardBlob().then(b => b && saveBlob(b));
       else if (a === 'focus-toggle') { store.set('adhkarFocus', !focusOn()); render(false); }
       else if (a === 'khatma-reset') {
@@ -1178,6 +1264,9 @@
       else if (a === 'khatma-reset-confirm') { store.set('juz', []); closeSheet(); render(false); toast('بدأت ختمة جديدة'); }
       return;
     }
+    const de = t.closest('[data-dhikr-every]'); if (de) { updateDhikr(d => { d.every = +de.dataset.dhikrEvery; }); return; }
+    const dty = t.closest('[data-dhikr-type]'); if (dty) { updateDhikr(d => { const k = dty.dataset.dhikrType; d.types = d.types.includes(k) ? d.types.filter(x => x !== k) : d.types.concat(k); if (!d.types.length) d.types = [k]; }); return; }
+    if (t.closest('[data-dhikr-hajj]')) { updateDhikr(d => { d.hajj = !d.hajj; }); return; }
     const no = t.closest('[data-notify-offset]'); if (no) { updateNotifyPrefs(p => { const o = +no.dataset.notifyOffset; p.offsets = p.offsets.includes(o) ? p.offsets.filter(x => x !== o) : p.offsets.concat(o); if (!p.offsets.length) p.offsets = [0]; }); return; }
     const np = t.closest('[data-notify-prayer]'); if (np) { updateNotifyPrefs(p => { const k = np.dataset.notifyPrayer; p.prayers = p.prayers.includes(k) ? p.prayers.filter(x => x !== k) : p.prayers.concat(k); }); return; }
     const nx = t.closest('[data-notify-extra]'); if (nx) { updateNotifyPrefs(p => { const k = nx.dataset.notifyExtra; p[k] = !p[k]; }); return; }
@@ -1237,6 +1326,7 @@
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'cardText') { setCard({ i: +e.target.value }); return; }
+    if (e.target.id === 'dFrom' || e.target.id === 'dTo') { const f = +$('#dFrom').value, to = +$('#dTo').value; if (to <= f) { toast('وقت النهاية لازم يكون بعد البداية'); renderDhikrSheet(); return; } updateDhikr(d => { d.from = f; d.to = to; }); return; }
     if (e.target.id === 'pImage' && e.target.files[0]) { pickImage(e.target.files[0]); return; }
     if (e.target.id === 'pDays') { editing.days = Math.max(1, +e.target.value || 14); $$('[data-post-days]').forEach(x => x.classList.toggle('active', +x.dataset.postDays === editing.days)); return; }
     if (e.target.matches('[data-player-seek]')) { const a = audioEl(); const d = a.duration || S.ruqyahDuration; a.currentTime = d * (+e.target.value / 1000); updatePlayerUI(); return; }
