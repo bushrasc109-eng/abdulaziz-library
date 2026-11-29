@@ -541,7 +541,7 @@
   }
   // زر السماعة لأذكار الصباح والمساء: ضغطة تشغّل، وضغطة توقف
   function speakBtnHTML(cat) {
-    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span></div>`;
+    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span><span class="speak-skip"><button data-act="track-seek" data-track="${cat}" data-d="-15" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button><button data-act="track-seek" data-track="${cat}" data-d="15" aria-label="تقديم ١٥ ثانية">+${N(15)}</button></span></div>`;
   }
   function updatePlayerUI() {
     const a = player.a, playing = a && !a.paused, track = player.track;
@@ -1301,6 +1301,7 @@
       else if (a === 'dhikr-undo') dhikrUndo(act);
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
       else if (a === 'player-toggle') togglePlay(act.dataset.track);
+      else if (a === 'track-seek') { if (player.track === act.dataset.track && player.a) seekBy(+act.dataset.d); }
       else if (a === 'player-back') { if (player.track === 'ruqyah') seekBy(-15); }
       else if (a === 'player-fwd') { if (player.track === 'ruqyah') seekBy(15); }
       else if (a === 'player-close') closePlayer();

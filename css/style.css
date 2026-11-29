@@ -573,3 +573,9 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 .speak-btn.on { background: var(--gold); color: #fff; box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); animation: speakPulse 1.8s infinite; }
 @keyframes speakPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); } 70% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--gold) 0%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .speak-label { font-size: 15px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+
+.speak-skip { display: inline-flex; gap: 6px; margin-inline-start: auto; }
+.speak-skip button { min-width: 48px; height: 40px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--primary); font-weight: 700; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.speak-skip button:active { transform: scale(.95); }
+
+.speak-skip button, .audio-skip button { direction: ltr; unicode-bidi: isolate; }
