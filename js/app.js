@@ -43,6 +43,8 @@
     news: '<svg viewBox="0 0 24 24"><path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M7.5 8h6M7.5 12h6M7.5 16h4"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M15 14l4-4-4-4"/><path d="M19 10h-9a5 5 0 0 0 0 10h1"/></svg>',
+    speaker: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+    speakerOn: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><rect x="16" y="8" width="2.4" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="19.6" y="8" width="2.4" height="8" rx="1" fill="currentColor" stroke="none"/></svg>',
     play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>',
     radio: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9l10-5"/><circle cx="15.5" cy="15" r="2.5"/><path d="M6.5 13h4M6.5 17h4"/></svg>',
@@ -418,6 +420,7 @@
     <div class="chips" role="tablist">${Object.entries(window.ADHKAR).map(([k, v]) => `<a role="tab" aria-selected="${k === cat}" class="chip ${k === cat ? 'active' : ''}" href="#/adhkar?c=${k}">${v.label}</a>`).join('')}</div>
     <div class="row between" style="margin:12px 0 6px"><span class="small muted"><span data-bind="adhkar-done">${N(items.filter((_, i) => st.r[i] === 0).length)}</span> من ${N(items.length)}</span><button class="link-btn" data-act="adhkar-reset" data-cat="${cat}">${'إعادة'}</button></div>
     ${cat === 'ruqyah' ? playerCardHTML() : ''}
+    ${cat === 'morning' || cat === 'evening' ? speakBtnHTML(cat) : ''}
     ${window.ADHKAR[cat].note ? `<p class="adhkar-note small">${window.ADHKAR[cat].note}</p>` : ''}
     <div class="progress"><i data-bind="adhkar-bar" style="width:${(1 - left / total) * 100}%"></i></div>
     <div class="focus-toggle"><span><b>عرض ذكر واحد بخط كبير</b><span class="small muted" style="display:block">ينتقل تلقائياً للذكر التالي</span></span><button class="switch" role="switch" aria-checked="${focusOn()}" aria-label="عرض ذكر واحد" data-act="focus-toggle"></button></div>
@@ -479,38 +482,52 @@
       </article>` : '').join('');
   };
 
-  /* ====================== مشغّل الرقية الشرعية (يستمر بين الصفحات وفي الخلفية) ====================== */
-  const player = { a: null, closed: false };
+  /* ====================== المشغّل الصوتي (الرقية وأذكار الصباح والمساء) — يستمر بين الصفحات وفي الخلفية ====================== */
+  const TRACKS = {
+    ruqyah: { src: S.ruqyahAudio, title: 'الرقية الشرعية', dur: S.ruqyahDuration, cat: 'ruqyah' },
+    morning: { src: 'audio/morning.m4a', title: 'أذكار الصباح', dur: 239, cat: 'morning' },
+    evening: { src: 'audio/evening.m4a', title: 'أذكار المساء', dur: 220, cat: 'evening' }
+  };
+  const player = { a: null, track: null, closed: false };
   const fmtDur = s => { s = Math.max(0, Math.floor(s || 0)); const p = n => N(n).padStart(2, '٠'); return `${p(Math.floor(s / 60))}:${p(s % 60)}`; };
-  function audioEl() {
-    if (player.a) return player.a;
-    const a = new Audio(); a.preload = 'none'; a.src = S.ruqyahAudio;
-    ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata', 'waiting', 'playing'].forEach(ev => a.addEventListener(ev, updatePlayerUI));
-    a.addEventListener('ended', () => { a.currentTime = 0; });
-    player.a = a;
-    if ('mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: 'الرقية الشرعية', artist: 'مكتبة ' + S.name, artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
-        navigator.mediaSession.setActionHandler('play', () => a.play());
-        navigator.mediaSession.setActionHandler('pause', () => a.pause());
-        navigator.mediaSession.setActionHandler('seekbackward', () => seekBy(-15));
-        navigator.mediaSession.setActionHandler('seekforward', () => seekBy(15));
-        navigator.mediaSession.setActionHandler('seekto', d => { a.currentTime = d.seekTime; });
-      } catch (e) { }
+  function audioEl(track) {
+    track = track || player.track || 'ruqyah';
+    if (!player.a) {
+      const a = new Audio(); a.preload = 'none';
+      ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata', 'waiting', 'playing'].forEach(ev => a.addEventListener(ev, updatePlayerUI));
+      a.addEventListener('ended', () => { a.currentTime = 0; });
+      player.a = a;
+      if ('mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.setActionHandler('play', () => player.a.play());
+          navigator.mediaSession.setActionHandler('pause', () => player.a.pause());
+          navigator.mediaSession.setActionHandler('seekbackward', () => seekBy(-15));
+          navigator.mediaSession.setActionHandler('seekforward', () => seekBy(15));
+          navigator.mediaSession.setActionHandler('seekto', d => { player.a.currentTime = d.seekTime; });
+        } catch (e) { }
+      }
     }
-    return a;
+    if (player.track !== track) {
+      player.a.pause(); player.a.src = TRACKS[track].src; player.track = track;
+      if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: TRACKS[track].title, artist: 'مكتبة ' + S.name, artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (e) { } }
+      const mt = $('#miniPlayer .mini-title'); if (mt) { mt.href = '#/adhkar?c=' + TRACKS[track].cat; $('b', mt).textContent = TRACKS[track].title; }
+    }
+    return player.a;
   }
-  function togglePlay() {
-    const a = audioEl(); player.closed = false;
-    if (a.paused) a.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت'));
+  function togglePlay(track) {
+    track = track || 'ruqyah';
+    const switching = player.track !== track;
+    const a = audioEl(track); player.closed = false;
+    if (a.paused || switching) a.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت'));
     else a.pause();
     updatePlayerUI();
   }
-  function seekBy(d) { const a = audioEl(); a.currentTime = Math.max(0, Math.min((a.duration || S.ruqyahDuration), a.currentTime + d)); updatePlayerUI(); }
+  const curDur = () => (player.a && isFinite(player.a.duration) && player.a.duration) || (player.track ? TRACKS[player.track].dur : S.ruqyahDuration);
+  function seekBy(d) { const a = audioEl(); a.currentTime = Math.max(0, Math.min(curDur(), a.currentTime + d)); updatePlayerUI(); }
   function closePlayer() { if (player.a) { player.a.pause(); player.a.currentTime = 0; } player.closed = true; updatePlayerUI(); }
   function playerCardHTML() {
-    return `<div class="audio-card">
-      <button class="play-btn" data-act="player-toggle" aria-label="تشغيل الرقية"></button>
+    return `<div class="audio-card" data-track="ruqyah">
+      <button class="play-btn" data-act="player-toggle" data-track="ruqyah" aria-label="تشغيل الرقية"></button>
       <div class="audio-info">
         <b>استمع للرقية الشرعية</b>
         <input type="range" min="0" max="1000" value="0" data-player-seek aria-label="موضع التشغيل">
@@ -522,15 +539,30 @@
       </div>
     </div>`;
   }
+  // زر السماعة لأذكار الصباح والمساء: ضغطة تشغّل، وضغطة توقف
+  function speakBtnHTML(cat) {
+    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span></div>`;
+  }
   function updatePlayerUI() {
-    const a = player.a, playing = a && !a.paused;
-    const dur = (a && isFinite(a.duration) && a.duration) || S.ruqyahDuration, cur = a ? a.currentTime : 0;
-    $$('[data-act="player-toggle"]').forEach(b => { b.innerHTML = playing ? ICON.pause : ICON.play; b.setAttribute('aria-label', playing ? 'إيقاف مؤقت' : 'تشغيل'); });
-    $$('[data-player-cur]').forEach(e => e.textContent = fmtDur(cur));
-    $$('[data-player-dur]').forEach(e => e.textContent = fmtDur(dur));
-    $$('[data-player-seek]').forEach(e => { if (document.activeElement !== e) e.value = Math.round(cur / dur * 1000); });
+    const a = player.a, playing = a && !a.paused, track = player.track;
+    const dur = curDur(), cur = a ? a.currentTime : 0;
+    $$('[data-act="player-toggle"]').forEach(b => {
+      const t = b.dataset.track || 'ruqyah', on = playing && t === track;
+      if (b.classList.contains('speak-btn')) { b.innerHTML = on ? ICON.speakerOn : ICON.speaker; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'إيقاف الاستماع' : 'استمع إلى ' + TRACKS[t].title); }
+      else { b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute('aria-label', on ? 'إيقاف مؤقت' : 'تشغيل'); }
+    });
+    $$('[data-speak-label]').forEach(e => { const on = playing && e.dataset.speakLabel === track; e.textContent = on ? `جارٍ التشغيل — ${fmtDur(cur)}` : 'استمع'; });
+    const card = $('.audio-card');
+    if (card) {
+      const mine = track === 'ruqyah', c = mine ? cur : 0, d = mine ? dur : S.ruqyahDuration;
+      $$('[data-player-cur]', card).forEach(e => e.textContent = fmtDur(c));
+      $$('[data-player-dur]', card).forEach(e => e.textContent = fmtDur(d));
+      $$('[data-player-seek]', card).forEach(e => { if (document.activeElement !== e) e.value = Math.round(c / d * 1000); });
+    }
+    $$('#miniPlayer [data-player-cur]').forEach(e => e.textContent = fmtDur(cur));
     $$('[data-player-bar]').forEach(e => e.style.width = (cur / dur * 100) + '%');
-    const showMini = a && !player.closed && (playing || cur > 0) && !(route.name === 'adhkar' && $('.audio-card'));
+    const pageCat = route.name === 'adhkar' && $('[data-cat]') ? $('[data-cat]').dataset.cat : null;
+    const showMini = a && !player.closed && (playing || cur > 0) && pageCat !== (track && TRACKS[track].cat);
     $('#miniPlayer').hidden = !showMini;
     document.body.classList.toggle('has-mini', !!showMini);
     if ('mediaSession' in navigator && a) { try { navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'; } catch (e) { } }
@@ -1268,9 +1300,9 @@
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
       else if (a === 'dhikr-undo') dhikrUndo(act);
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
-      else if (a === 'player-toggle') togglePlay();
-      else if (a === 'player-back') seekBy(-15);
-      else if (a === 'player-fwd') seekBy(15);
+      else if (a === 'player-toggle') togglePlay(act.dataset.track);
+      else if (a === 'player-back') { if (player.track === 'ruqyah') seekBy(-15); }
+      else if (a === 'player-fwd') { if (player.track === 'ruqyah') seekBy(15); }
       else if (a === 'player-close') closePlayer();
       else if (a === 'admin-login') adminLogin();
       else if (a === 'admin-logout') { store.set('adminToken', null); render(false); }
@@ -1361,7 +1393,7 @@
     if (e.target.id === 'dFrom' || e.target.id === 'dTo') { const f = +$('#dFrom').value, to = +$('#dTo').value; if (to <= f) { toast('يجب أن يكون وقت النهاية بعد وقت البداية'); renderDhikrSheet(); return; } updateDhikr(d => { d.from = f; d.to = to; }); return; }
     if (e.target.id === 'pImage' && e.target.files[0]) { pickImage(e.target.files[0]); return; }
     if (e.target.id === 'pDays') { editing.days = Math.max(1, +e.target.value || 14); $$('[data-post-days]').forEach(x => x.classList.toggle('active', +x.dataset.postDays === editing.days)); return; }
-    if (e.target.matches('[data-player-seek]')) { const a = audioEl(); const d = a.duration || S.ruqyahDuration; a.currentTime = d * (+e.target.value / 1000); updatePlayerUI(); return; }
+    if (e.target.matches('[data-player-seek]')) { const a = audioEl('ruqyah'); a.currentTime = curDur() * (+e.target.value / 1000); updatePlayerUI(); return; }
     if (e.target.id === 'tPhrase') { const st = store.get('tasbeeh', { p: 0, target: 33, c: 0, rounds: 0, total: 0 }); st.p = +e.target.value; st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
   });
   document.addEventListener('keydown', e => {
