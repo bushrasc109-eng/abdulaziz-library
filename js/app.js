@@ -40,6 +40,7 @@
     iosShare: '<svg viewBox="0 0 24 24" class="inline-ico"><path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
     orn: '<svg viewBox="0 0 24 24" class="orn"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>',
     heartFill: '<svg viewBox="0 0 24 24" class="heart-fill"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M15 14l4-4-4-4"/><path d="M19 10h-9a5 5 0 0 0 0 10h1"/></svg>',
     play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>',
     radio: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M7 9l10-5"/><circle cx="15.5" cy="15" r="2.5"/><path d="M6.5 13h4M6.5 17h4"/></svg>',
@@ -417,6 +418,7 @@
     <div class="progress"><i data-bind="adhkar-bar" style="width:${(1 - left / total) * 100}%"></i></div>
     <div class="focus-toggle"><span><b>عرض ذكر واحد بخط كبير</b><span class="small muted" style="display:block">ينتقل تلقائياً للذكر التالي</span></span><button class="switch" role="switch" aria-checked="${focusOn()}" aria-label="عرض ذكر واحد" data-act="focus-toggle"></button></div>
     <div class="stack ${focusOn() ? 'focus-mode' : ''}" style="margin-top:16px" data-cat="${cat}">
+      <button class="btn ghost block focus-back" data-act="dhikr-prev" ${prevDhikrIdx(st) < 0 ? 'hidden' : ''}>${ICON.undo} الذكر السابق</button>
       ${items.map((it, i) => `
       <article class="card dhikr ${st.r[i] === 0 ? 'done' : ''} ${i === st.r.findIndex(x => x > 0) ? 'current' : ''}" data-i="${i}" tabindex="0" role="button" aria-label="ذكر ${i + 1}، المتبقي ${st.r[i]}">
         ${it.title ? `<div class="title">${it.title}</div>` : ''}
@@ -817,6 +819,16 @@
     updateRing();
   }
 
+  // في وضع «ذكر واحد»: الذكر السابق للحالي (أو آخر ذكر إذا انتهت كلها)
+  function prevDhikrIdx(st) { const cur = st.r.findIndex(x => x > 0); return cur === -1 ? st.r.length - 1 : cur - 1; }
+  function dhikrPrev(btn) {
+    const box = btn.closest('[data-cat]'), cat = box.dataset.cat, st = adhkarState(cat);
+    const p = prevDhikrIdx(st); if (p < 0) return;
+    if (st.r[p] === 0) st.r[p] = 1; // نرجّع آخر ضغطة فقط
+    store.set(`adhkar:${cat}`, st); vibrate(15);
+    render(false);
+    const nb = $('[data-cat]'); if (nb) nb.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   function dhikrTap(card) {
     const cat = card.parentElement.dataset.cat, i = +card.dataset.i;
     const st = adhkarState(cat);
@@ -830,6 +842,7 @@
     $('[data-bind="adhkar-done"]').textContent = N(st.r.filter(x => x === 0).length);
     if (st.r[i] === 0) {
       vibrate(40); card.classList.add('done');
+      const back = $('[data-act="dhikr-prev"]', card.parentElement); if (back) back.hidden = false;
       const nextIdx = st.r.findIndex(x => x > 0);
       $$('.dhikr', card.parentElement).forEach(c => c.classList.toggle('current', +c.dataset.i === nextIdx));
       if (focusOn()) setTimeout(() => card.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
@@ -900,6 +913,7 @@
       else if (a === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; $('#installArea').innerHTML = ''; }
       else if (a === 'dua-plus') { const c = store.get('duaCount', 0) + 1; store.set('duaCount', c); $('#duaCount').textContent = N(c); vibrate(20); toast('تقبّل الله دعاءك'); }
       else if (a === 't-reset') { const st = store.get('tasbeeh', {}); st.c = 0; st.rounds = 0; store.set('tasbeeh', st); render(false); }
+      else if (a === 'dhikr-prev') dhikrPrev(act);
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
       else if (a === 'player-toggle') togglePlay();
       else if (a === 'player-back') seekBy(-15);

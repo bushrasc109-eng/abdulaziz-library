@@ -472,3 +472,9 @@ select.field, input.field {
 .mini-close { width: 44px; height: 44px; border: 0; background: transparent; color: #fbf6ec; font-size: 26px; }
 .mini-progress { position: absolute; bottom: 0; inset-inline-start: 0; height: 3px; background: var(--on-sea-accent); width: 0; }
 body.has-mini { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 90px); }
+
+/* زر «الذكر السابق» يظهر في وضع ذكر واحد فقط */
+.focus-back { margin-top: 4px; }
+.stack:not(.focus-mode) .focus-back { display: none; }
+.focus-back[hidden] { display: none; }
+.focus-back svg { width: 22px; height: 22px; }
