@@ -567,9 +567,9 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 
 /* زر السماعة لأذكار الصباح والمساء */
 .speak-row { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; }
-.speak-btn { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; flex-shrink: 0; box-shadow: var(--shadow); transition: transform .1s; }
+.speak-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; flex-shrink: 0; box-shadow: var(--shadow); transition: transform .1s; }
 .speak-btn:active { transform: scale(.94); }
-.speak-btn svg { width: 28px; height: 28px; }
+.speak-btn svg { width: 22px; height: 22px; }
 .speak-btn.on { background: var(--gold); color: #fff; box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); animation: speakPulse 1.8s infinite; }
 @keyframes speakPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent); } 70% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--gold) 0%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
-.speak-label { font-size: 16px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.speak-label { font-size: 15px; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
