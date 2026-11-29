@@ -356,7 +356,7 @@
       </section>
       <section class="card">
         <div class="row between"><h3>ختمة القرآن</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
-        <p class="small muted" style="margin:4px 0 12px">اضغط على رقم الجزء لقراءته أو لتعليمه «تمت قراءته».</p>
+        <p class="small muted" style="margin:4px 0 12px">اضغط على رقم الجزء لقراءته، أو لتحديده جزءاً مقروءاً.</p>
         <div class="progress" style="margin-bottom:12px"><i style="width:${juz.length / 30 * 100}%"></i></div>
         <div class="juz-grid">${Array.from({ length: 30 }, (_, i) => `<button class="juz ${juz.includes(i + 1) ? 'done' : ''}" data-juz="${i + 1}" aria-label="الجزء ${i + 1}">${N(i + 1)}</button>`).join('')}</div>
         ${juz.length ? `<button class="btn ghost block" style="margin-top:14px" data-act="khatma-reset">${ICON.reset} ابدأ ختمة جديدة</button>` : ''}
@@ -620,22 +620,22 @@
     const chip = (attr, val, on, label) => `<button class="chip ${on ? 'active' : ''}" ${attr}="${val}" aria-pressed="${on}">${label}</button>`;
     const hours = (sel, from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map(h => `<option value="${h}" ${h === sel ? 'selected' : ''}>${hourLabel(h)}</option>`).join('');
     return head + `
-      <div class="notify-row main"><span><b>تذكيرني بالذكر</b><span class="small muted" style="display:block">${d.on ? `مفعّل — ${EVERY_LABEL[d.every]}` : 'متوقف'}</span></span>
-        <button class="switch" role="switch" aria-checked="${d.on}" aria-label="تذكيرني بالذكر" data-act="dhikr-toggle" ${notifyBusy ? 'disabled' : ''}></button></div>
+      <div class="notify-row main"><span><b>تفعيل التذكير بالذكر</b><span class="small muted" style="display:block">${d.on ? `مفعّل — ${EVERY_LABEL[d.every]}` : 'متوقف'}</span></span>
+        <button class="switch" role="switch" aria-checked="${d.on}" aria-label="تفعيل التذكير بالذكر" data-act="dhikr-toggle" ${notifyBusy ? 'disabled' : ''}></button></div>
       ${denied ? '<div class="notify-msg">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح أو الجوال ثم ارجع هنا.</div>' : ''}
       <div class="${d.on ? '' : 'notify-off'}">
-        <h3 class="notify-h">كل كم يذكّرك؟</h3>
+        <h3 class="notify-h">الفاصل بين التذكيرات</h3>
         <div class="chips wrap">${[1, 2, 3, 4, 6].map(n => chip('data-dhikr-every', n, d.every === n, EVERY_LABEL[n])).join('')}</div>
-        <h3 class="notify-h">في أي وقت من اليوم؟</h3>
+        <h3 class="notify-h">أوقات التذكير خلال اليوم</h3>
         <div class="row" style="flex-wrap:wrap">
           <label class="small">من <select class="field time-sel" id="dFrom">${hours(d.from, 0, 23)}</select></label>
           <label class="small">إلى <select class="field time-sel" id="dTo">${hours(d.to, 1, 24)}</select></label>
         </div>
-        <p class="xs muted" style="margin:6px 0 0">ما يصلك تذكير خارج هذا الوقت، ولا يتزامن مع وقت الأذان.</p>
-        <h3 class="notify-h">بماذا يذكّرك؟</h3>
+        <p class="xs muted" style="margin:6px 0 0">لا يصلك تذكير خارج هذا الوقت، ولا يتزامن مع وقت الأذان.</p>
+        <h3 class="notify-h">نوع الذكر</h3>
         <div class="chips wrap">${DHIKR_TYPES.map(([k, l]) => chip('data-dhikr-type', k, d.types.includes(k), l)).join('')}</div>
-        <p class="xs muted" style="margin:6px 0 0">يتنقّل بين اختياراتك، وكل تذكير معه فضل الذكر من السنة.</p>
-        <div class="notify-row" style="margin-top:12px"><span><b>تكبيرات عشر ذي الحجة</b><span class="small muted" style="display:block">من ١ إلى ١٣ ذي الحجة يصير التذكير بالتكبير تلقائياً</span></span>
+        <p class="xs muted" style="margin:6px 0 0">تتناوب التذكيرات بين الأذكار التي اخترتها، ويُرفَق بكل تذكير فضلُه من السنة النبوية.</p>
+        <div class="notify-row" style="margin-top:12px"><span><b>تكبيرات عشر ذي الحجة</b><span class="small muted" style="display:block">من ١ إلى ١٣ ذي الحجة يصبح التذكير بالتكبير تلقائياً</span></span>
           <button class="switch" role="switch" aria-checked="${!!d.hajj}" aria-label="تكبيرات عشر ذي الحجة" data-dhikr-hajj></button></div>
         ${d.on ? `<button class="btn ghost block" style="margin-top:16px" data-act="notify-test">${ICON.bell} أرسل تنبيهاً تجريبياً</button>` : ''}
       </div>`;
@@ -695,9 +695,9 @@
         <button class="switch" role="switch" aria-checked="${st.on}" aria-label="تفعيل التنبيهات" data-act="notify-toggle" ${notifyBusy ? 'disabled' : ''}></button></div>
       ${denied ? '<div class="notify-msg">الإشعارات محظورة لهذا الموقع. فعّلها من إعدادات المتصفح أو الجوال ثم ارجع هنا.</div>' : ''}
       <div class="${st.on ? '' : 'notify-off'}">
-        <h3 class="notify-h">متى ينبهك؟</h3>
+        <h3 class="notify-h">توقيت التنبيه</h3>
         <div class="chips wrap">${chip('data-notify-offset', -5, p.offsets.includes(-5), 'قبل الأذان بـ ٥ دقائق')}${chip('data-notify-offset', 0, p.offsets.includes(0), 'مع الأذان')}${chip('data-notify-offset', 10, p.offsets.includes(10), 'بعد الأذان بـ ١٠ دقائق')}</div>
-        <p class="xs muted" style="margin:6px 0 0">تقدر تختار أكثر من وقت.</p>
+        <p class="xs muted" style="margin:6px 0 0">يمكنك اختيار أكثر من توقيت.</p>
         <h3 class="notify-h">الصلوات</h3>
         <div class="chips wrap">${['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map(k => chip('data-notify-prayer', k, p.prayers.includes(k), P.NAMES[k])).join('')}</div>
         <h3 class="notify-h">تذكيرات أخرى</h3>
@@ -831,7 +831,7 @@
     try {
       const r = await fetch(API() + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pass }) });
       const d = await r.json().catch(() => ({}));
-      if (r.status === 429) { msg.textContent = 'محاولات كثيرة — حاول بعد ربع ساعة'; return; }
+      if (r.status === 429) { msg.textContent = 'محاولات كثيرة — حاول مجدداً بعد ربع ساعة'; return; }
       if (!r.ok) { msg.textContent = 'كلمة المرور غير صحيحة'; return; }
       store.set('adminToken', { token: d.token, exp: Date.now() + (d.days || 30) * 86400000 - 60000 });
       render(false);
@@ -958,7 +958,7 @@
     if (params.t && CARD_KINDS[params.t]) { const st = cardState(); st.kind = params.t; st.i = +params.i || 0; store.set('card', st); }
     const st = cardState(), list = CARD_KINDS[st.kind].list();
     return `
-    <div class="page-head"><h2>شارك كصورة</h2><p class="muted small">اختر النص والخلفية، ثم شاركها في الحالة أو الستوري</p></div>
+    <div class="page-head"><h2>شارك كصورة</h2><p class="muted small">اختر النص والخلفية، ثم شارك البطاقة في الحالة أو القصص</p></div>
     <div class="card-preview"><canvas id="cardCanvas" aria-label="معاينة البطاقة" role="img"></canvas></div>
     <div class="stack" style="margin-top:18px">
       <div class="chips" role="tablist" aria-label="نوع النص">${Object.entries(CARD_KINDS).map(([k, v]) => `<button class="chip ${k === st.kind ? 'active' : ''}" data-card-kind="${k}">${v.tab}</button>`).join('')}</div>
@@ -968,7 +968,7 @@
         <div class="bg-swatches">${window.CardMaker.BGS.map(b => `<button class="swatch ${b.id === st.bg ? 'active' : ''}" data-card-bg="${b.id}" style="background:linear-gradient(160deg, ${b.g[0]}, ${b.g[1]})" aria-label="خلفية ${b.name}"><span>${b.name}</span></button>`).join('')}</div>
       </div>
       <div class="chips" aria-label="المقاس">
-        <button class="chip ${st.size === 'story' ? 'active' : ''}" data-card-size="story">ستوري وحالة</button>
+        <button class="chip ${st.size === 'story' ? 'active' : ''}" data-card-size="story">طولي (للحالة والقصص)</button>
         <button class="chip ${st.size === 'square' ? 'active' : ''}" data-card-size="square">مربّع</button>
       </div>
       <div class="share-btns" style="margin-top:4px">
@@ -1194,9 +1194,9 @@
         if (r !== 'granted') { note.textContent = 'لم يُسمح بالوصول للبوصلة.'; return; }
       }
     } catch (e) { }
-    if (!('ondeviceorientationabsolute' in window) && !('ondeviceorientation' in window)) { note.textContent = 'جهازك لا يدعم البوصلة — استخدم الدرجة الموضحة.'; return; }
+    if (!('ondeviceorientationabsolute' in window) && !('ondeviceorientation' in window)) { note.textContent = 'جهازك لا يدعم البوصلة — يمكنك الاعتماد على الدرجة الموضّحة.'; return; }
     if (compassOn) return; compassOn = true;
-    note.textContent = 'أمسك الجوال بشكل أفقي — يصير الإطار أخضر عند اتجاه القبلة.';
+    note.textContent = 'أمسك الجوال أفقياً، وسيتحوّل الإطار إلى اللون الأخضر عند استقبال القبلة.';
     const handler = e => {
       let heading = null;
       if (typeof e.webkitCompassHeading === 'number') heading = e.webkitCompassHeading;
@@ -1326,7 +1326,7 @@
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'cardText') { setCard({ i: +e.target.value }); return; }
-    if (e.target.id === 'dFrom' || e.target.id === 'dTo') { const f = +$('#dFrom').value, to = +$('#dTo').value; if (to <= f) { toast('وقت النهاية لازم يكون بعد البداية'); renderDhikrSheet(); return; } updateDhikr(d => { d.from = f; d.to = to; }); return; }
+    if (e.target.id === 'dFrom' || e.target.id === 'dTo') { const f = +$('#dFrom').value, to = +$('#dTo').value; if (to <= f) { toast('يجب أن يكون وقت النهاية بعد وقت البداية'); renderDhikrSheet(); return; } updateDhikr(d => { d.from = f; d.to = to; }); return; }
     if (e.target.id === 'pImage' && e.target.files[0]) { pickImage(e.target.files[0]); return; }
     if (e.target.id === 'pDays') { editing.days = Math.max(1, +e.target.value || 14); $$('[data-post-days]').forEach(x => x.classList.toggle('active', +x.dataset.postDays === editing.days)); return; }
     if (e.target.matches('[data-player-seek]')) { const a = audioEl(); const d = a.duration || S.ruqyahDuration; a.currentTime = d * (+e.target.value / 1000); updatePlayerUI(); return; }
