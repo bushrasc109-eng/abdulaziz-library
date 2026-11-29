@@ -544,11 +544,11 @@
       <div class="audio-info">
         <b>استمع للرقية الشرعية</b>
         <input type="range" min="0" max="1000" value="0" data-player-seek aria-label="موضع التشغيل">
-        <span class="audio-times"><span data-player-cur>٠٠:٠٠</span><span data-player-dur>${fmtDur(S.ruqyahDuration)}</span></span>
-      </div>
-      <div class="audio-skip">
-        <span class="skip-group vertical" role="group" aria-label="تقديم وترجيع ١٥ ثانية"><button data-act="player-fwd" aria-label="تقديم ١٥ ثانية">+</button><span class="skip-num">${N(15)}</span><button data-act="player-back" aria-label="ترجيع ١٥ ثانية">−</button></span>
-        ${rateBtnHTML()}
+        <span class="audio-times">
+          <span data-player-cur>٠٠:٠٠</span>
+          <span class="audio-ctl"><span class="skip-group dark" role="group" aria-label="تقديم وترجيع ١٥ ثانية"><button data-act="player-fwd" aria-label="تقديم ١٥ ثانية">+</button><span class="skip-num">${N(15)}</span><button data-act="player-back" aria-label="ترجيع ١٥ ثانية">−</button></span>${rateBtnHTML()}</span>
+          <span data-player-dur>${fmtDur(S.ruqyahDuration)}</span>
+        </span>
       </div>
     </div>`;
   }

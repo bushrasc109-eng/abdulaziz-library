@@ -598,3 +598,17 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 .rate-btn svg { width: 24px; height: 24px; }
 .audio-skip .rate-btn { color: var(--on-sea-accent) !important; }
 .audio-skip { align-items: center; }
+
+/* بطاقة الرقية: أقصر، والتحكم في سطر واحد تحت الشريط */
+.audio-card { padding: 12px 14px; gap: 12px; }
+.audio-card .play-btn { width: 52px; height: 52px; }
+.audio-card .play-btn svg { width: 24px; height: 24px; }
+.audio-info b { font-size: 17px; }
+.audio-info input[type=range] { margin: 4px 0 2px; height: 20px; }
+.audio-times { align-items: center; }
+.audio-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.skip-group.dark { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); }
+.skip-group.dark button { width: 32px; height: 30px; color: #fbf6ec; font-size: 19px; }
+.skip-group.dark .skip-num { color: #d6eee9; border-inline: 1px solid rgba(255,255,255,.25); line-height: 30px; min-width: 26px; font-size: 13px; }
+.audio-ctl .rate-btn { color: var(--on-sea-accent) !important; flex-direction: row; gap: 3px; min-width: 0; font-size: 12.5px; }
+.audio-ctl .rate-btn svg { width: 20px; height: 20px; }
