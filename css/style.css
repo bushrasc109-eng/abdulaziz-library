@@ -583,3 +583,18 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 .rate-btn { font-variant-numeric: tabular-nums; }
 .speak-skip .rate-btn { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
 .audio-skip .rate-btn { background: rgba(143, 214, 202, .2); }
+
+/* تقديم/ترجيع: «+ ١٥ −» في كبسولة واحدة */
+.speak-skip { gap: 10px; align-items: center; }
+.skip-group { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; background: var(--card); overflow: hidden; }
+.skip-group button { width: 40px; height: 40px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--primary); font-size: 22px; font-weight: 700; line-height: 1; display: grid; place-items: center; }
+.skip-group button:active { background: var(--bg-2); }
+.skip-num { min-width: 30px; text-align: center; font-size: 14px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; border-inline: 1px solid var(--border); line-height: 40px; }
+.skip-group.vertical { flex-direction: column; border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); }
+.skip-group.vertical button { color: #fbf6ec; width: 44px; height: 34px; }
+.skip-group.vertical .skip-num { color: #d6eee9; border-inline: 0; border-block: 1px solid rgba(255,255,255,.25); line-height: 26px; width: 100%; }
+/* السرعة: أيقونة عدّاد مع الرقم، بلا مستطيل */
+.rate-btn { display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 0 2px; min-width: 44px; height: auto; border: 0 !important; background: transparent !important; color: var(--gold) !important; font-weight: 700; font-size: 13px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rate-btn svg { width: 24px; height: 24px; }
+.audio-skip .rate-btn { color: var(--on-sea-accent) !important; }
+.audio-skip { align-items: center; }

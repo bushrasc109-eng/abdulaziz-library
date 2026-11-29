@@ -43,6 +43,7 @@
     news: '<svg viewBox="0 0 24 24"><path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M7.5 8h6M7.5 12h6M7.5 16h4"/></svg>',
     lock: '<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M15 14l4-4-4-4"/><path d="M19 10h-9a5 5 0 0 0 0 10h1"/></svg>',
+    gauge: '<svg viewBox="0 0 24 24"><path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.3" fill="currentColor"/></svg>',
     speaker: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
     speakerOn: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><rect x="16" y="8" width="2.4" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="19.6" y="8" width="2.4" height="8" rx="1" fill="currentColor" stroke="none"/></svg>',
     play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
@@ -517,11 +518,12 @@
   const RATES = [1, 1.5, 2];
   const curRate = () => { const r = +store.get('audioRate', 1); return RATES.includes(r) ? r : 1; };
   const rateLabel = () => '×' + N(curRate());
+  const rateBtnHTML = () => `<button class="rate-btn" data-act="track-rate" aria-label="سرعة التشغيل ${rateLabel()}">${ICON.gauge}<span>${rateLabel()}</span></button>`;
   function cycleRate() {
     const next = RATES[(RATES.indexOf(curRate()) + 1) % RATES.length];
     store.set('audioRate', next);
     if (player.a) { player.a.playbackRate = next; player.a.defaultPlaybackRate = next; }
-    $$('[data-act="track-rate"]').forEach(b => b.textContent = rateLabel());
+    $$('[data-act="track-rate"]').forEach(b => { $('span', b).textContent = rateLabel(); b.setAttribute('aria-label', 'سرعة التشغيل ' + rateLabel()); });
     toast('سرعة التشغيل ' + rateLabel());
   }
   function togglePlay(track) {
@@ -545,15 +547,14 @@
         <span class="audio-times"><span data-player-cur>٠٠:٠٠</span><span data-player-dur>${fmtDur(S.ruqyahDuration)}</span></span>
       </div>
       <div class="audio-skip">
-        <button data-act="player-fwd" aria-label="تقديم ١٥ ثانية">+${N(15)}</button>
-        <button data-act="player-back" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button>
-        <button class="rate-btn" data-act="track-rate" aria-label="سرعة التشغيل">${rateLabel()}</button>
+        <span class="skip-group vertical" role="group" aria-label="تقديم وترجيع ١٥ ثانية"><button data-act="player-fwd" aria-label="تقديم ١٥ ثانية">+</button><span class="skip-num">${N(15)}</span><button data-act="player-back" aria-label="ترجيع ١٥ ثانية">−</button></span>
+        ${rateBtnHTML()}
       </div>
     </div>`;
   }
   // زر السماعة لأذكار الصباح والمساء: ضغطة تشغّل، وضغطة توقف
   function speakBtnHTML(cat) {
-    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span><span class="speak-skip"><button data-act="track-seek" data-track="${cat}" data-d="-15" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button><button data-act="track-seek" data-track="${cat}" data-d="15" aria-label="تقديم ١٥ ثانية">+${N(15)}</button><button class="rate-btn" data-act="track-rate" aria-label="سرعة التشغيل">${rateLabel()}</button></span></div>`;
+    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span><span class="speak-skip"><span class="skip-group" role="group" aria-label="تقديم وترجيع ١٥ ثانية"><button data-act="track-seek" data-track="${cat}" data-d="15" aria-label="تقديم ١٥ ثانية">+</button><span class="skip-num">${N(15)}</span><button data-act="track-seek" data-track="${cat}" data-d="-15" aria-label="ترجيع ١٥ ثانية">−</button></span>${rateBtnHTML()}</span></div>`;
   }
   function updatePlayerUI() {
     const a = player.a, playing = a && !a.paused, track = player.track;
@@ -563,7 +564,7 @@
       if (b.classList.contains('speak-btn')) { b.innerHTML = on ? ICON.speakerOn : ICON.speaker; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'إيقاف الاستماع' : 'استمع إلى ' + TRACKS[t].title); }
       else { b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute('aria-label', on ? 'إيقاف مؤقت' : 'تشغيل'); }
     });
-    $$('[data-speak-label]').forEach(e => { const on = playing && e.dataset.speakLabel === track; e.textContent = on ? `جارٍ التشغيل — ${fmtDur(cur)}` : 'استمع'; });
+    $$('[data-speak-label]').forEach(e => { const on = playing && e.dataset.speakLabel === track; e.textContent = on ? fmtDur(cur) : 'استمع'; });
     const card = $('.audio-card');
     if (card) {
       const mine = track === 'ruqyah', c = mine ? cur : 0, d = mine ? dur : S.ruqyahDuration;
