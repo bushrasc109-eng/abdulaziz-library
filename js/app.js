@@ -260,7 +260,7 @@
         <p class="gold" style="margin:0;color:var(--on-sea-accent)">صدقة جارية</p>
         <h2 style="color:#fbf6ec">أثرٌ يبقى، وأجرٌ يمتد</h2>
         <p class="small" style="opacity:.9;margin:6px 0 0">ساهم في صدقة جارية يجري أجرها ما بقي الناس ينتفعون بها.</p>
-        <div class="box"><b>صدقة جارية للشيخ ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
+        <div class="box"><b>صدقة جارية للوالد ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
         <div class="donate-options">
           <a class="donate-opt" href="${S.waterUrl}" target="_blank" rel="noopener">${ICON.drop}<b>سقيا الماء</b><span>تبرّع الآن</span></a>
           <a class="donate-opt" href="${S.mosqueUrl}" target="_blank" rel="noopener">${ICON.mosque}<b>العناية بالمساجد</b><span>تبرّع الآن</span></a>
@@ -273,7 +273,7 @@
     </blockquote>
     ${sectionDivider()}
     ${shareCard()}
-    <p class="foot">صدقة جارية للشيخ ${esc(S.name)} — رحمه الله<br>
+    <p class="foot">صدقة جارية للوالد ${esc(S.name)} — رحمه الله<br>
     <button class="link-btn" data-act="intro">عن الصفحة</button></p>`;
   };
 
@@ -787,7 +787,7 @@
   function openIntro() {
     openSheet(`<div class="intro">
       <h2 id="sheetTitle" style="margin-top:6px">مكتبة صدقة جارية</h2>
-      <p class="muted small" style="margin:8px 0 0">للشيخ <b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
+      <p class="muted small" style="margin:8px 0 0">للوالد <b style="color:var(--text)">${esc(S.name)}</b> — رحمه الله<br>تجمع ما يُهدى إليه من ذكرٍ ودعاء.</p>
       <ul class="clean">
         <li>القرآن الكريم وختمُه</li><li>أذكار الصباح والمساء والنوم وبعد الصلاة</li><li>الرقية الشرعية</li><li>المسبحة الإلكترونية</li>
         <li>أوقات الصلاة حسب موقعك والقبلة</li><li>أدعية للميت من السنة وغيرها</li><li>الصدقة الجارية</li>

@@ -151,7 +151,7 @@
     ornament(ctx, W / 2, footY, rgba(bg.accent, 0.7));
     ctx.fillStyle = rgba(bg.fg, 0.85);
     ctx.font = `500 ${story ? 36 : 30}px "Noto Naskh Arabic", serif`;
-    ctx.fillText('صدقة جارية للشيخ', W / 2, footY + (story ? 70 : 48));
+    ctx.fillText('صدقة جارية للوالد', W / 2, footY + (story ? 70 : 48));
     ctx.fillStyle = bg.fg;
     ctx.font = `700 ${story ? 52 : 42}px "Amiri", serif`;
     ctx.fillText(opts.name + ' — رحمه الله', W / 2, footY + (story ? 140 : 100));
