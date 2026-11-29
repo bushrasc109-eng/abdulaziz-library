@@ -514,11 +514,22 @@
     }
     return player.a;
   }
+  const RATES = [1, 1.5, 2];
+  const curRate = () => { const r = +store.get('audioRate', 1); return RATES.includes(r) ? r : 1; };
+  const rateLabel = () => '×' + N(curRate());
+  function cycleRate() {
+    const next = RATES[(RATES.indexOf(curRate()) + 1) % RATES.length];
+    store.set('audioRate', next);
+    if (player.a) { player.a.playbackRate = next; player.a.defaultPlaybackRate = next; }
+    $$('[data-act="track-rate"]').forEach(b => b.textContent = rateLabel());
+    toast('سرعة التشغيل ' + rateLabel());
+  }
   function togglePlay(track) {
     track = track || 'ruqyah';
     const switching = player.track !== track;
     const a = audioEl(track); player.closed = false;
-    if (a.paused || switching) a.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت'));
+    a.defaultPlaybackRate = curRate(); a.playbackRate = curRate();
+    if (a.paused || switching) a.play().then(() => { a.playbackRate = curRate(); }).catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت'));
     else a.pause();
     updatePlayerUI();
   }
@@ -536,12 +547,13 @@
       <div class="audio-skip">
         <button data-act="player-fwd" aria-label="تقديم ١٥ ثانية">+${N(15)}</button>
         <button data-act="player-back" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button>
+        <button class="rate-btn" data-act="track-rate" aria-label="سرعة التشغيل">${rateLabel()}</button>
       </div>
     </div>`;
   }
   // زر السماعة لأذكار الصباح والمساء: ضغطة تشغّل، وضغطة توقف
   function speakBtnHTML(cat) {
-    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span><span class="speak-skip"><button data-act="track-seek" data-track="${cat}" data-d="-15" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button><button data-act="track-seek" data-track="${cat}" data-d="15" aria-label="تقديم ١٥ ثانية">+${N(15)}</button></span></div>`;
+    return `<div class="speak-row"><button class="speak-btn" data-act="player-toggle" data-track="${cat}" aria-label="استمع إلى ${TRACKS[cat].title}"></button><span class="speak-label" data-speak-label="${cat}">استمع</span><span class="speak-skip"><button data-act="track-seek" data-track="${cat}" data-d="-15" aria-label="ترجيع ١٥ ثانية">−${N(15)}</button><button data-act="track-seek" data-track="${cat}" data-d="15" aria-label="تقديم ١٥ ثانية">+${N(15)}</button><button class="rate-btn" data-act="track-rate" aria-label="سرعة التشغيل">${rateLabel()}</button></span></div>`;
   }
   function updatePlayerUI() {
     const a = player.a, playing = a && !a.paused, track = player.track;
@@ -1301,6 +1313,7 @@
       else if (a === 'dhikr-undo') dhikrUndo(act);
       else if (a === 'adhkar-reset') { localStorage.removeItem('adhkar:' + act.dataset.cat); render(false); }
       else if (a === 'player-toggle') togglePlay(act.dataset.track);
+      else if (a === 'track-rate') cycleRate();
       else if (a === 'track-seek') { if (player.track === act.dataset.track && player.a) seekBy(+act.dataset.d); }
       else if (a === 'player-back') { if (player.track === 'ruqyah') seekBy(-15); }
       else if (a === 'player-fwd') { if (player.track === 'ruqyah') seekBy(15); }

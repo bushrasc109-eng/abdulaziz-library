@@ -579,3 +579,7 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 .speak-skip button:active { transform: scale(.95); }
 
 .speak-skip button, .audio-skip button { direction: ltr; unicode-bidi: isolate; }
+
+.rate-btn { font-variant-numeric: tabular-nums; }
+.speak-skip .rate-btn { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+.audio-skip .rate-btn { background: rgba(143, 214, 202, .2); }
