@@ -181,7 +181,7 @@
     const before = k => t[k] && now < t[k];
     const add = (icon, title, sub, href) => items.push({ icon, title, sub, href });
     const friday = (wd === 5 && before('maghrib')) || (wd === 4 && after('maghrib'));
-    if (friday) add('book', 'سورة الكهف', 'من قرأها يوم الجمعة أضاء له من النور ما بين الجمعتين', 'https://quran.com/ar/18');
+    if (friday) add('book', 'سورة الكهف', 'من قرأها يوم الجمعة أضاء له من النور ما بين الجمعتين', '#/mushaf?s=18');
     if (wd === 5 && after('asr') && before('maghrib')) add('heart', 'ساعة الإجابة', 'آخر ساعة بعد عصر الجمعة — ادعُ له فيها');
     if (friday) add('heart', 'الإكثار من الصلاة على النبي ﷺ', 'في ليلة الجمعة ويومها', '#/tasbeeh?p=8');
     if (after('fajr') && before('dhuhr')) {
@@ -192,7 +192,7 @@
     } else if (after('maghrib') && before('isha')) {
       add('sunset', 'أذكار المساء', 'ما زال وقتها', '#/adhkar?c=evening');
     } else if (after('isha') || before('fajr')) {
-      add('book', 'سورة الملك', '«هي المانعة، تنجي من عذاب القبر»', 'https://quran.com/ar/67');
+      add('book', 'سورة الملك', '«هي المانعة، تنجي من عذاب القبر»', '#/mushaf?s=67');
       add('moon', 'أذكار النوم والوتر', 'اختم يومك بالذكر وصلاة الوتر', '#/adhkar?c=sleep');
     } else if (after('dhuhr') && before('asr')) {
       add('mosque', 'أذكار بعد الصلاة', 'التسبيح والتحميد والتكبير ٣٣', '#/adhkar?c=prayer');
@@ -363,12 +363,14 @@
   }
 
   pages.quran = () => {
-    const juz = store.get('juz', []), khatmat = store.get('khatmat', 0), last = store.get('lastSurah', null);
+    const juz = store.get('juz', []), khatmat = store.get('khatmat', 0);
+    const mPageNow = store.get('mushafPage', null), mSurahNow = store.get('mushafPageSurah', null), mMarkNow = store.get('mushafMark', null);
     return `
     <div class="page-head"><h2>القرآن الكريم</h2></div>
     <a class="radio-link" href="${S.radioUrl}" target="_blank" rel="noopener">${ICON.radio}<span><b>إذاعة القرآن الكريم</b><small>بث مباشر</small></span><span class="live-dot" aria-hidden="true"></span></a>
     <div class="stack">
-      ${last ? `<a class="feature-link" href="https://quran.com/ar/${last}" target="_blank" rel="noopener" data-surah="${last}">${ICON.book}<span><h3>أكمل القراءة</h3><p>سورة ${window.SURAHS[last - 1]}</p></span>${ICON.chev}</a>` : ''}
+      ${mPageNow ? `<a class="feature-link" href="#/mushaf?p=${mPageNow}">${ICON.book}<span><h3>أكمل القراءة</h3><p>صفحة ${N(mPageNow)}${mSurahNow ? ' — سورة ' + window.SURAHS[mSurahNow - 1] : ''}</p></span>${ICON.chev}</a>` : `<a class="feature-link" href="#/mushaf?p=1">${ICON.book}<span><h3>افتح المصحف</h3><p>مصحف المدينة — يعمل بدون إنترنت</p></span>${ICON.chev}</a>`}
+      ${mMarkNow ? `<a class="feature-link" href="#/mushaf?p=${mMarkNow.p}">${BOOKMARK}<span><h3>العلامة</h3><p>${ayahLabel(mMarkNow.k)}</p></span>${ICON.chev}</a>` : ''}
       <section>
         <h3 style="margin-bottom:10px">سور مختارة</h3>
         <div class="surah-grid">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why)).join('')}</div>
@@ -411,7 +413,7 @@
   }
   function surahLink(n, why) {
     const pct = surahReadPct(n);
-    return `<a class="surah ${pct >= 100 ? 'read-full' : pct ? 'read-part' : ''}" style="--p:${pct}%" title="${pct ? 'مقروء ' + pct + '٪' : ''}" href="https://quran.com/ar/${n}" target="_blank" rel="noopener" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
+    return `<a class="surah ${pct >= 100 ? 'read-full' : pct ? 'read-part' : ''}" style="--p:${pct}%" title="${pct ? 'مقروء ' + pct + '٪' : ''}" href="#/mushaf?s=${n}" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
   }
 
   function defaultAdhkarCat() {
@@ -544,6 +546,7 @@
   }
   function togglePlay(track) {
     track = track || 'ruqyah';
+    if (M.playKey) mStop();
     const switching = player.track !== track;
     const a = audioEl(track); player.closed = false;
     a.defaultPlaybackRate = curRate(); a.playbackRate = curRate();
@@ -1099,8 +1102,372 @@
     saveBlob(blob);
   }
 
+  /* ====================== المصحف (مصحف المدينة — يعمل بدون إنترنت) ====================== */
+  const RECITERS = [
+    { id: 'Alafasy_128kbps', name: 'مشاري العفاسي' },
+    { id: 'Abdurrahmaan_As-Sudais_192kbps', name: 'عبدالرحمن السديس' },
+    { id: 'Saood_ash-Shuraym_128kbps', name: 'سعود الشريم' },
+    { id: 'Maher_AlMuaiqly_64kbps', name: 'ماهر المعيقلي' },
+    { id: 'Yasser_Ad-Dussary_128kbps', name: 'ياسر الدوسري' },
+    { id: 'Husary_128kbps', name: 'محمود خليل الحصري' },
+    { id: 'Minshawy_Murattal_128kbps', name: 'محمد صديق المنشاوي' },
+    { id: 'Abdul_Basit_Murattal_192kbps', name: 'عبدالباسط عبدالصمد' }
+  ];
+  const MUSHAF_CACHE = 'mushaf-v1';
+  const M = { page: 1, data: null, idx: null, cache: {}, fonts: {}, sel: null, audio: null, playKey: null, queue: null, fit: 20, dl: null };
+  const pad3 = n => String(n).padStart(3, '0');
+  const toLatinDigits = s => String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const BOOKMARK = '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>';
+  const mIndex = () => M.idx ? Promise.resolve(M.idx) : fetch('data/mushaf/index.json').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => (M.idx = d));
+  function mPageData(p) {
+    if (M.cache[p]) return Promise.resolve(M.cache[p]);
+    return fetch(`data/mushaf/${pad3(p)}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => (M.cache[p] = d));
+  }
+  function mFont(name, url) {
+    if (!M.fonts[name]) M.fonts[name] = new FontFace(name, `url(${url})`, { display: 'block' }).load()
+      .then(f => { document.fonts.add(f); return f; }).catch(e => { delete M.fonts[name]; throw e; });
+    return M.fonts[name];
+  }
+  const mPageFont = p => mFont('qcf' + p, `fonts/qcf/p${p}.woff2`);
+  const mBaseFonts = () => Promise.all([mFont('qcfbsml', 'fonts/bsml.ttf'), mFont('surahnames', 'fonts/surah-names.woff2')]);
+  // ٠ = مثل المصحف الورقي (١٥ سطراً)، وما فوقه تكبير تنساب فيه الكلمات
+  const mZoom = () => Math.max(0, Math.min(3, +store.get('mushafZoom', 0) || 0));
+  function mSetZoom(d) {
+    const z = Math.max(0, Math.min(3, mZoom() + d)); if (z === mZoom()) return;
+    store.set('mushafZoom', z); vibrate(10); mDraw(); mZoomUI();
+    toast(z ? 'تكبير ' + N(z) + ' من ' + N(3) : 'الحجم الأساسي — مثل المصحف الورقي');
+  }
+  function mZoomUI() {
+    $$('[data-act="m-zoom"]').forEach(b => b.disabled = +b.dataset.d < 0 ? mZoom() === 0 : mZoom() === 3);
+    if (route.name === 'mushaf') { $('#fontLevel').textContent = mZoom() ? 'تكبير ' + N(mZoom()) : 'مثل المصحف'; $('#fontMinus').disabled = mZoom() === 0; $('#fontPlus').disabled = mZoom() === 3; }
+  }
+  const ZOOMS = [1, 1.3, 1.6, 1.95];
+  const surahOfKey = k => +k.split(':')[0];
+  const ayahLabel = k => { const [s, a] = k.split(':').map(Number); return `سورة ${window.SURAHS[s - 1]} — الآية ${N(a)}`; };
+
+  pages.mushaf = (params) => {
+    const p = Math.max(1, Math.min(604, +params.p || store.get('mushafPage', 1)));
+    M.page = p;
+    return `<div class="mushaf" id="mushaf">
+      <div class="m-bar"><span data-m="juz"></span><button class="m-title" data-act="m-index" aria-label="فهرس المصحف"><b data-m="surah">المصحف</b><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span data-m="hizb"></span></div>
+      <div class="m-sheet" id="mPage"><div class="m-empty">جارٍ فتح الصفحة…</div></div>
+      <div class="m-nav">
+        <button class="m-navbtn" data-act="m-prev" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>السابقة</button>
+        <span class="m-pageno" data-m="pno">صفحة ${N(p)}</span>
+        <button class="m-navbtn" data-act="m-next" aria-label="الصفحة التالية">التالية<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      </div>
+      <div class="m-player" id="mPlayer" hidden></div>
+    </div>`;
+  };
+  async function mOpen(params) {
+    let p = +params.p || 0;
+    if (!p && (params.s || params.j)) {
+      try { const idx = await mIndex(); p = params.s ? idx.s[+params.s - 1] : idx.j[+params.j - 1]; } catch (e) { }
+    }
+    mShow(p || store.get('mushafPage', 1));
+    mPlayerUI();
+  }
+  async function mShow(p) {
+    p = Math.max(1, Math.min(604, p | 0)); M.page = p;
+    if (route.name === 'mushaf') { route.params = { p: String(p) }; history.replaceState(null, '', '#/mushaf?p=' + p); }
+    const box = $('#mPage'); if (!box) return;
+    $('[data-m="pno"]').textContent = 'صفحة ' + N(p);
+    mZoomUI();
+    try {
+      const [d] = await Promise.all([mPageData(p), mPageFont(p), mBaseFonts()]);
+      if (M.page !== p || !$('#mPage')) return;
+      M.data = d; mDraw();
+      store.set('mushafPage', p); store.set('mushafPageSurah', surahOfKey(d.k[0]));
+      const top = $('#mushaf').getBoundingClientRect().top + window.scrollY - 70;
+      if (window.scrollY > top) window.scrollTo({ top, behavior: 'instant' });
+      [p + 1, p - 1].filter(x => x >= 1 && x <= 604).forEach(x => { mPageData(x).catch(() => { }); mPageFont(x).catch(() => { }); });
+    } catch (e) {
+      if (M.page === p && $('#mPage')) $('#mPage').innerHTML = `<div class="m-empty">تعذّر فتح الصفحة. تحتاج الصفحة اتصالاً بالإنترنت أول مرة، ثم تُحفظ للقراءة بدونه.<button class="btn sm" data-act="m-retry">إعادة المحاولة</button></div>`;
+    }
+  }
+  function mDraw() {
+    const d = M.data, box = $('#mPage'); if (!d || !box) return;
+    const p = d.p, z = mZoom();
+    $('[data-m="juz"]').textContent = 'الجزء ' + N(d.j);
+    $('[data-m="surah"]').textContent = 'سورة ' + window.SURAHS[surahOfKey(d.k[0]) - 1];
+    $('[data-m="pno"]').textContent = 'صفحة ' + N(p);
+    const q = ((d.r || 1) - 1) % 4;
+    $('[data-m="hizb"]').textContent = (['', 'ربع ', 'نصف ', 'ثلاثة أرباع '][q]) + 'الحزب ' + N(d.hz);
+    const word = ([c, vi]) => `<span class="w" data-vi="${vi}">${c}</span>`;
+    const head = n => `<div class="m-head" role="heading" aria-level="3" aria-label="سورة ${window.SURAHS[n - 1]}"><span class="m-frame" aria-hidden="true">&#xFC20;</span><span class="m-sname" aria-hidden="true">${pad3(n)}</span></div>`;
+    const bas = '<div class="m-bas" aria-label="بسم الله الرحمن الرحيم">&#xFC21;</div>';
+    const pno = `<div class="m-pno">${N(p)}</div>`;
+    box.style.fontFamily = `"qcf${p}"`;
+    // أولاً: الصفحة كما في المصحف الورقي، ونقيس أطول سطر لنحسب الحجم المناسب للشاشة
+    box.className = 'm-sheet' + (p <= 2 ? ' opening' : '');
+    box.style.fontSize = '20px';
+    box.innerHTML = d.l.map(l => l[0] === 'h' ? head(l[1]) : l[0] === 'b' ? bas : `<div class="m-line">${l.map(word).join('')}</div>`).join('') + pno;
+    const cs = getComputedStyle(box), inner = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const lines = $$('.m-line', box);
+    // مسافة ثابتة بين الكلمات (٠٫١٥ من حجم الخط) كما في quran.com
+    const widths = lines.map(l => [...l.children].reduce((s, c) => s + c.getBoundingClientRect().width, 0) + (l.children.length - 1) * 20 * 0.15);
+    const widest = Math.max(1, ...widths);
+    M.fit = Math.min(42, 20 * (inner - 4) / widest);
+    if (z === 0) {
+      lines.forEach((l, i) => l.classList.toggle('c', p <= 2 || widths[i] < widest * 0.8));
+      box.style.fontSize = M.fit + 'px';
+    } else {
+      // تكبير: نفس رسم المصحف، والكلمات تنساب على أسطر أكثر
+      let html = '', buf = [];
+      const flush = () => { if (buf.length) html += `<div class="m-flow">${buf.join(' ')}</div>`; buf = []; };
+      d.l.forEach(l => { if (l[0] === 'h') { flush(); html += head(l[1]); } else if (l[0] === 'b') { flush(); html += bas; } else buf.push(...l.map(word)); });
+      flush();
+      box.className = 'm-sheet flow';
+      box.style.fontSize = (M.fit * ZOOMS[Math.min(z, ZOOMS.length - 1)]) + 'px';
+      box.innerHTML = html + pno;
+    }
+    // إطار عنوان السورة بعرض الصفحة
+    // نرسمه على لوحة بمقاس حبره الحقيقي حتى لا يُقصّ شيء من أطرافه
+    const meas = document.createElement('canvas').getContext('2d');
+    meas.font = '100px qcfbsml'; meas.direction = 'ltr'; meas.textAlign = 'left';
+    const m = meas.measureText('ﰠ');
+    const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    $$('.m-head', box).forEach(h => {
+      const w = h.clientWidth, k = w / inkW, H = Math.ceil(inkH * k) + 2, dpr = window.devicePixelRatio || 1;
+      const c = document.createElement('canvas');
+      c.className = 'm-frame'; c.setAttribute('aria-hidden', 'true');
+      c.width = Math.round(w * dpr); c.height = Math.round(H * dpr); c.style.width = w + 'px'; c.style.height = H + 'px';
+      const x = c.getContext('2d');
+      x.scale(dpr * k, dpr * k); x.font = '100px qcfbsml'; x.direction = 'ltr'; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
+      x.fillStyle = getComputedStyle(h).getPropertyValue('--m-frame').trim() || '#2b7a72';
+      x.fillText('ﰠ', m.actualBoundingBoxLeft, m.actualBoundingBoxAscent + 1 / k);
+      $('.m-frame', h).replaceWith(c);
+      h.style.height = H + 'px';
+      $('.m-sname', h).style.fontSize = (100 * k * 0.8) + 'px';
+    });
+    mMark();
+  }
+  function mMark() {
+    const d = M.data; if (!d) return;
+    $$('#mPage .w').forEach(w => { const k = d.k[+w.dataset.vi]; w.classList.toggle('sel', k === M.sel); w.classList.toggle('play', k === M.playKey && !!M.audio && !M.audio.paused); });
+  }
+  function mAyahSheet(key) {
+    M.sel = key; mMark();
+    const d = M.data, text = d.t[d.k.indexOf(key)];
+    const mark = store.get('mushafMark', null), marked = mark && mark.k === key;
+    openSheet(`<h2 id="sheetTitle" class="center">${ayahLabel(key)}</h2>
+      <p class="m-ayah-text">${esc(text)}</p>
+      <div class="m-actions">
+        <button class="btn" data-act="m-play" data-key="${key}">${ICON.play} استمع من هنا</button>
+        <button class="btn ghost" data-act="m-tafsir" data-key="${key}">${ICON.book} التفسير الميسر</button>
+        <button class="btn ghost" data-act="m-copy" data-key="${key}">${ICON.copy} نسخ الآية</button>
+        <button class="btn ghost" data-act="m-mark" data-key="${key}">${BOOKMARK} ${marked ? 'إزالة العلامة' : 'ضع علامة هنا'}</button>
+      </div>
+      <div id="mTafsir"></div>`);
+    $('#sheet').dataset.kind = 'ayah';
+  }
+  async function mTafsir(key) {
+    const box = $('#mTafsir'); if (!box) return;
+    box.innerHTML = '<p class="muted small center">جارٍ تحميل التفسير…</p>';
+    try {
+      const r = await fetch(`https://api.quran.com/api/v4/tafsirs/16/by_ayah/${key}`);
+      if (!r.ok) throw 0;
+      const j = await r.json();
+      const txt = new DOMParser().parseFromString(j.tafsir.text || '', 'text/html').body.textContent.trim();
+      if ($('#mTafsir')) $('#mTafsir').innerHTML = `<div class="m-tafsir"><b>التفسير الميسر</b><p>${esc(txt)}</p></div>`;
+    } catch (e) { if ($('#mTafsir')) $('#mTafsir').innerHTML = '<p class="muted small center">التفسير يحتاج اتصالاً بالإنترنت.</p>'; }
+  }
+  const ayahPlain = key => { const d = M.data; return d.t[d.k.indexOf(key)].replace(/[ \s]*[٠-٩]+$/, '').trim(); };
+
+  // التلاوة: آية آية مع تظليلها، وتنتقل الصفحة تلقائياً
+  const mReciter = () => RECITERS.find(r => r.id === store.get('reciter')) || RECITERS[0];
+  const mUrl = (s, a) => `https://everyayah.com/data/${mReciter().id}/${pad3(s)}${pad3(a)}.mp3`;
+  function mAudio() {
+    if (!M.audio) {
+      const a = new Audio(); a.preload = 'auto';
+      a.addEventListener('ended', () => { if (M.queue) { const k = M.queue; M.queue = null; mPlayFile(k); } else mNextAyah(); });
+      ['play', 'pause', 'playing', 'waiting'].forEach(ev => a.addEventListener(ev, () => { mPlayerUI(); mMark(); }));
+      a.addEventListener('error', () => { if (M.playKey) { toast('تعذّر تشغيل التلاوة — تحقق من الإنترنت'); mStop(); } });
+      M.audio = a;
+    }
+    return M.audio;
+  }
+  function mPlayFile(key, basmala) {
+    const [s, a] = key.split(':').map(Number), au = mAudio();
+    M.playKey = key; M.queue = basmala ? key : null;
+    au.src = basmala ? mUrl(1, 1) : mUrl(s, a);
+    au.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت'));
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: ayahLabel(key), artist: mReciter().name, album: 'مكتبة ' + S.name, artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+        navigator.mediaSession.setActionHandler('play', () => (M.playKey ? M.audio : player.a)?.play());
+        navigator.mediaSession.setActionHandler('pause', () => (M.playKey ? M.audio : player.a)?.pause());
+        navigator.mediaSession.setActionHandler('nexttrack', () => { if (M.playKey) mNextAyah(); });
+      } catch (e) { }
+    }
+    mPlayerUI(); mMark();
+  }
+  // يبدأ من آية: مع البسملة إن كانت أول السورة (عدا الفاتحة والتوبة)
+  function mStart(key) {
+    if (player.a && !player.a.paused) player.a.pause();
+    const [s, a] = key.split(':').map(Number);
+    mPlayFile(key, a === 1 && s !== 1 && s !== 9);
+  }
+  async function mNextAyah() {
+    if (!M.playKey) return;
+    const [s, a] = M.playKey.split(':').map(Number);
+    let idx; try { idx = await mIndex(); } catch (e) { mStop(); return; }
+    let ns = s, na = a + 1;
+    if (na > idx.v[s - 1].length) { ns = s + 1; na = 1; }
+    if (ns > 114) { mStop(); toast('صدق الله العظيم'); return; }
+    const key = ns + ':' + na, pg = idx.v[ns - 1][na - 1];
+    if (route.name === 'mushaf' && pg !== M.page) await mShow(pg);
+    mStart(key);
+  }
+  function mStop() { if (M.audio) { M.audio.pause(); M.audio.removeAttribute('src'); M.audio.load(); } M.playKey = null; M.queue = null; mPlayerUI(); mMark(); }
+  function mPlayerUI() {
+    const el = $('#mPlayer'); if (!el) return;
+    if (!M.playKey) { el.hidden = true; el.innerHTML = ''; return; }
+    const playing = M.audio && !M.audio.paused;
+    el.hidden = false;
+    el.innerHTML = `<button class="m-pbtn" data-act="m-ptoggle" aria-label="${playing ? 'إيقاف مؤقت' : 'تشغيل'}">${playing ? ICON.pause : ICON.play}</button>
+      <span class="m-pinfo"><b>${ayahLabel(M.playKey)}</b><button class="m-reciter" data-act="m-reciters">${esc(mReciter().name)}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></span>
+      <button class="m-pclose" data-act="m-stop" aria-label="إيقاف التلاوة">×</button>`;
+  }
+  function mRecitersSheet() {
+    const cur = mReciter().id;
+    openSheet(`<h2 id="sheetTitle" class="center">اختر القارئ</h2>
+      <div class="m-list">${RECITERS.map(r => `<button class="m-row ${r.id === cur ? 'active' : ''}" data-reciter="${r.id}"><b>${r.name}</b>${r.id === cur ? ICON.check : ''}</button>`).join('')}</div>`);
+  }
+
+  // الفهرس والتنقل والتنزيل الكامل
+  async function mIndexSheet(tab) {
+    tab = tab || 'surah';
+    let idx; try { idx = await mIndex(); } catch (e) { toast('الفهرس يحتاج اتصالاً بالإنترنت أول مرة'); return; }
+    const mark = store.get('mushafMark', null);
+    const row = (no, name, pg) => `<button class="m-row" data-mgo="${pg}"><span class="no">${N(no)}</span><b>${name}</b><small>صفحة ${N(pg)}</small></button>`;
+    const list = tab === 'surah'
+      ? window.SURAHS.map((n, i) => row(i + 1, 'سورة ' + n, idx.s[i])).join('')
+      : idx.j.map((pg, i) => row(i + 1, 'الجزء ' + N(i + 1), pg)).join('');
+    openSheet(`<h2 id="sheetTitle" class="center">فهرس المصحف</h2>
+      ${mark ? `<button class="btn gold-btn block" data-mgo="${mark.p}">${BOOKMARK} العلامة: ${ayahLabel(mark.k)}</button>` : ''}
+      <div class="m-go"><input class="field" id="mGoPage" inputmode="numeric" autocomplete="off" placeholder="رقم الصفحة (١–٦٠٤)" aria-label="رقم الصفحة"><button class="btn sm" data-act="m-go">اذهب</button></div>
+      <div class="chips m-tabs"><button class="chip ${tab === 'surah' ? 'active' : ''}" data-act="m-index" data-tab="surah">السور</button><button class="chip ${tab === 'juz' ? 'active' : ''}" data-act="m-index" data-tab="juz">الأجزاء</button></div>
+      <div class="m-list">${list}</div>
+      <button class="btn ghost block" style="margin-top:12px" data-act="m-dlsheet">${ICON.download} تحميل للقراءة بدون إنترنت</button>`);
+  }
+  // صفحات السورة من أول آية إلى آخر آية
+  const surahPages = (idx, n) => { const v = idx.v[n - 1], a = []; for (let p = v[0]; p <= v[v.length - 1]; p++) a.push(p); return a; };
+  const pageFiles = p => [`data/mushaf/${pad3(p)}.json`, `fonts/qcf/p${p}.woff2`];
+  const BASE_FILES = ['data/mushaf/index.json', 'fonts/bsml.ttf', 'fonts/surah-names.woff2', 'fonts/hafs.woff2'];
+  const savedSurahs = () => store.get('mushafSurahs', []);
+  function mDlHTML() {
+    if (store.get('mushafAll', false)) return `<p class="small muted center">${ICON.check} المصحف محفوظ كاملاً في جهازك للقراءة بدون إنترنت</p>`;
+    if (M.dl) return `<p class="small center">${esc(M.dl.label)}… ${N(Math.floor(M.dl.done / M.dl.total * 100))}٪</p><div class="progress"><i style="width:${M.dl.done / M.dl.total * 100}%"></i></div>`;
+    return `<button class="btn gold-btn block" data-act="m-download">${ICON.download} حمّل المصحف كاملاً (١٠٠ ميجا تقريباً)</button>`;
+  }
+  async function mDlSheet() {
+    if (!('caches' in window)) { toast('المتصفح لا يدعم الحفظ بدون إنترنت'); return; }
+    let idx; try { idx = await mIndex(); } catch (e) { toast('التحميل يحتاج اتصالاً بالإنترنت'); return; }
+    const done = savedSurahs(), all = store.get('mushafAll', false);
+    openSheet(`<h2 id="sheetTitle" class="center">القراءة بدون إنترنت</h2>
+      <p class="small muted center" style="margin:0 0 10px">الصفحات التي تفتحها تُحفظ تلقائياً. ويمكنك تحميل سورة بعينها أو المصحف كاملاً.</p>
+      <div class="m-dl" id="mDl">${mDlHTML()}</div>
+      <h3 style="margin:16px 0 8px;font-size:16px">أو حمّل سورة سورة</h3>
+      <div class="m-list" id="mDlList">${window.SURAHS.map((n, i) => {
+        const ok = all || done.includes(i + 1), pg = surahPages(idx, i + 1).length;
+        return `<button class="m-row ${ok ? 'saved' : ''}" data-dl-surah="${i + 1}" ${ok ? 'aria-disabled="true"' : ''}><span class="no">${N(i + 1)}</span><b>سورة ${n}</b><small>${ok ? ICON.check + ' محفوظة' : (pg === 1 ? 'صفحة واحدة' : pg === 2 ? 'صفحتان' : N(pg) + (pg <= 10 ? ' صفحات' : ' صفحة'))}</small>${ok ? '' : ICON.download}</button>`;
+      }).join('')}</div>`);
+  }
+  async function mFetchFiles(files, label) {
+    const cache = await caches.open(MUSHAF_CACHE);
+    M.dl = { done: 0, total: files.length, label };
+    const ui = () => { const b = $('#mDl'); if (b) b.innerHTML = mDlHTML(); };
+    ui();
+    let i = 0, fail = 0;
+    const worker = async () => {
+      while (i < files.length) {
+        const f = files[i++];
+        try { if (!(await cache.match(f))) { const r = await fetch(f); if (r.ok) await cache.put(f, r); else fail++; } } catch (e) { fail++; }
+        M.dl.done++; if (M.dl.done % 6 === 0 || M.dl.done === M.dl.total) ui();
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    M.dl = null; ui();
+    return !fail;
+  }
+  async function mDownloadAll() {
+    if (M.dl || !('caches' in window)) return;
+    const files = BASE_FILES.slice(); for (let p = 1; p <= 604; p++) files.push(...pageFiles(p));
+    if (await mFetchFiles(files, 'جارٍ تحميل المصحف')) { store.set('mushafAll', true); store.set('mushafSurahs', window.SURAHS.map((_, i) => i + 1)); toast('تم حفظ المصحف كاملاً'); if ($('#mDlList')) mDlSheet(); }
+    else toast('لم يكتمل التحميل — تحقق من الإنترنت وأعد المحاولة');
+  }
+  async function mDownloadSurah(n) {
+    if (M.dl) { toast('انتظر حتى يكتمل التحميل الحالي'); return; }
+    if (!('caches' in window)) return;
+    const idx = await mIndex(), files = BASE_FILES.slice();
+    surahPages(idx, n).forEach(p => files.push(...pageFiles(p)));
+    const row = $(`[data-dl-surah="${n}"] small`); if (row) row.textContent = 'جارٍ التحميل…';
+    if (await mFetchFiles(files, 'جارٍ تحميل سورة ' + window.SURAHS[n - 1])) {
+      store.set('mushafSurahs', Array.from(new Set(savedSurahs().concat(n))));
+      toast('حُفظت سورة ' + window.SURAHS[n - 1] + ' للقراءة بدون إنترنت');
+    } else toast('لم يكتمل التحميل — تحقق من الإنترنت');
+    if ($('#mDlList')) { const y = $('#mDlList').scrollTop; await mDlSheet(); $('#mDlList').scrollTop = y; }
+  }
+  function mGo() {
+    const v = +toLatinDigits(($('#mGoPage') || {}).value || '').trim();
+    if (!(v >= 1 && v <= 604)) { toast('اكتب رقم صفحة من ١ إلى ٦٠٤'); return; }
+    closeSheet(); mShow(v);
+  }
+  function mTurn(d) { if (route.name === 'mushaf') mShow(M.page + d); }
+  let mTouch = null;
+  document.addEventListener('touchstart', e => {
+    if (route.name !== 'mushaf' || !e.target.closest('#mPage') || e.touches.length > 1) { mTouch = null; return; }
+    const t = e.touches[0]; mTouch = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (!mTouch) return;
+    const t = e.changedTouches[0], dx = t.clientX - mTouch.x, dy = t.clientY - mTouch.y; mTouch = null;
+    // السحب لليمين يفتح الصفحة التالية، كتقليب المصحف الورقي
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { M.swiped = Date.now(); mTurn(dx > 0 ? 1 : -1); }
+  }, { passive: true });
+  let mResizeT;
+  window.addEventListener('resize', () => { clearTimeout(mResizeT); mResizeT = setTimeout(() => { if (route.name === 'mushaf') mDraw(); }, 150); });
+  function mClick(t) {
+    const act = t.closest('[data-act]');
+    if (act) {
+      const a = act.dataset.act, key = act.dataset.key;
+      if (a === 'm-next') mTurn(1);
+      else if (a === 'm-prev') mTurn(-1);
+      else if (a === 'm-zoom') mSetZoom(+act.dataset.d);
+      else if (a === 'm-index') mIndexSheet(act.dataset.tab);
+      else if (a === 'm-go') mGo();
+      else if (a === 'm-retry') mShow(M.page);
+      else if (a === 'm-download') mDownloadAll();
+      else if (a === 'm-dlsheet') mDlSheet();
+      else if (a === 'm-play') { closeSheet(); mStart(key); }
+      else if (a === 'm-tafsir') mTafsir(key);
+      else if (a === 'm-copy') copy(`﴿${ayahPlain(key)}﴾\n${ayahLabel(key)}`, 'تم نسخ الآية');
+      else if (a === 'm-mark') {
+        const m = store.get('mushafMark', null);
+        if (m && m.k === key) { store.set('mushafMark', null); toast('أُزيلت العلامة'); }
+        else { store.set('mushafMark', { k: key, p: M.page }); toast('وُضعت العلامة على ' + ayahLabel(key)); }
+        closeSheet();
+      }
+      else if (a === 'm-ptoggle') { const au = mAudio(); if (au.paused) au.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت')); else au.pause(); }
+      else if (a === 'm-stop') mStop();
+      else if (a === 'm-reciters') mRecitersSheet();
+      else return false;
+      return true;
+    }
+    const ds = t.closest('[data-dl-surah]');
+    if (ds) { if (ds.getAttribute('aria-disabled') !== 'true') mDownloadSurah(+ds.dataset.dlSurah); return true; }
+    const rc = t.closest('[data-reciter]');
+    if (rc) { store.set('reciter', rc.dataset.reciter); closeSheet(); toast('القارئ: ' + mReciter().name); if (M.playKey) mStart(M.playKey); return true; }
+    const go = t.closest('[data-mgo]');
+    if (go) { closeSheet(); if (route.name !== 'mushaf') location.hash = '#/mushaf?p=' + go.dataset.mgo; else mShow(+go.dataset.mgo); return true; }
+    const w = t.closest('#mPage .w');
+    if (w && M.data && !(M.swiped && Date.now() - M.swiped < 400)) { mAyahSheet(M.data.k[+w.dataset.vi]); return true; }
+    return false;
+  }
+
   /* ====================== التوجيه ====================== */
-  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم', rawafid: 'روافد' };
+  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم', rawafid: 'روافد', mushaf: 'المصحف' };
   let route = { name: 'home', params: {} };
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
@@ -1114,7 +1481,11 @@
     route = parseHash();
     const main = $('#main');
     main.innerHTML = pages[route.name](route.params);
-    $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === route.name || (route.name === 'duas' && a.dataset.tab === 'home')));
+    $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === route.name || (route.name === 'duas' && a.dataset.tab === 'home') || (route.name === 'mushaf' && a.dataset.tab === 'quran')));
+    $('#main').style.zoom = route.name === 'mushaf' ? 1 : SCALES[fontLevel()];
+    document.body.classList.toggle('in-mushaf', route.name === 'mushaf');
+    if (route.name === 'mushaf') mOpen(route.params); else if (M.playKey) mStop();
+    applyScale();
     $('#backBtn').hidden = route.name === 'home';
     $('#topbarTitle').textContent = TITLES[route.name];
     document.title = (TITLES[route.name] ? TITLES[route.name] + ' — ' : '') + 'مكتبة ' + S.name;
@@ -1174,7 +1545,7 @@
     document.body.style.overflow = 'hidden';
     setTimeout(() => { const f = sh.querySelector('input,button.btn'); f && f.focus({ preventScroll: true }); }, 50);
   }
-  function closeSheet() { delete $('#sheet').dataset.kind; $('#sheet').hidden = true; $('#sheetBackdrop').hidden = true; document.body.style.overflow = ''; }
+  function closeSheet() { if (M.sel) { M.sel = null; mMark(); } delete $('#sheet').dataset.kind; $('#sheet').hidden = true; $('#sheetBackdrop').hidden = true; document.body.style.overflow = ''; }
 
   function openLocationSheet() {
     const hint = geoStatus === 'denied'
@@ -1315,6 +1686,7 @@
   let juzTap = { n: 0, t: 0 }, pressT;
   document.addEventListener('click', async e => {
     const t = e.target;
+    if (mClick(t)) return;
     const act = t.closest('[data-act]');
     if (act) {
       const a = act.dataset.act;
@@ -1405,11 +1777,10 @@
     const read = store.get('juz', []).includes(n);
     openSheet(`<h2 id="sheetTitle" class="center">الجزء ${N(n)}</h2>
       <div class="juz-sheet-actions">
-        <a class="btn block" href="https://quran.com/ar/juz/${n}" target="_blank" rel="noopener" data-act="close-sheet">${ICON.book} اقرأ الجزء</a>
+        <a class="btn block" href="#/mushaf?j=${n}" data-act="close-sheet">${ICON.book} اقرأ الجزء</a>
         <button class="btn block ${read ? 'ghost' : 'gold-btn'}" data-juz-mark="${n}">${read ? 'إلغاء «تمت قراءته»' : ICON.check + ' تمت قراءته'}</button>
         <button class="btn block ghost" data-act="close-sheet">إغلاق</button>
-      </div>
-      <span class="ext-note">تُفتح القراءة في موقع quran.com</span>`);
+      </div>`);
   }
 
   document.addEventListener('input', e => {
@@ -1429,7 +1800,9 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeSheet();
+    if (route.name === 'mushaf' && $('#sheet').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { if (e.key === 'ArrowLeft') mTurn(1); if (e.key === 'ArrowRight') mTurn(-1); }
     if (e.key === 'Enter' && e.target.id === 'adminPass') { e.preventDefault(); adminLogin(); }
+    if (e.key === 'Enter' && e.target.id === 'mGoPage') { e.preventDefault(); mGo(); }
     if (route.name === 'tasbeeh' && (e.key === ' ' || e.key === 'Enter') && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); tasbeehTap(); }
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.classList.contains('dhikr')) { e.preventDefault(); dhikrTap(document.activeElement); }
   });
@@ -1443,11 +1816,12 @@
   const fontLevel = () => { const v = store.get('fontLevel', null); return v == null ? Math.min(4, store.get('fontScale', 0) + 1) : v; };
   function applyScale() {
     const i = fontLevel();
-    $('#main').style.zoom = SCALES[i];
+    $('#main').style.zoom = route.name === 'mushaf' ? 1 : SCALES[i];
     $('#fontLevel').textContent = SCALE_NAMES[i];
     $('#fontMinus').disabled = i === 0; $('#fontPlus').disabled = i === SCALES.length - 1;
+    if (route.name === 'mushaf') mZoomUI();
   }
-  function setFont(d) { const i = Math.max(0, Math.min(SCALES.length - 1, fontLevel() + d)); store.set('fontLevel', i); applyScale(); vibrate(10); }
+  function setFont(d) { if (route.name === 'mushaf') { mSetZoom(d); return; } const i = Math.max(0, Math.min(SCALES.length - 1, fontLevel() + d)); store.set('fontLevel', i); applyScale(); vibrate(10); }
   function toggleFontPop(open) { const pop = $('#fontPop'); const show = open ?? pop.hidden; pop.hidden = !show; $('#fontBtn').setAttribute('aria-expanded', String(show)); }
   $('#fontBtn').addEventListener('click', e => { e.stopPropagation(); toggleFontPop(); });
   $('#fontMinus').addEventListener('click', e => { e.stopPropagation(); setFont(-1); });
@@ -1458,7 +1832,7 @@
   // إبقاء الشاشة مضاءة أثناء التسبيح والأذكار
   let wakeLock = null;
   async function syncWakeLock() {
-    const want = (route.name === 'tasbeeh' || route.name === 'adhkar') && !document.hidden;
+    const want = (route.name === 'tasbeeh' || route.name === 'adhkar' || route.name === 'mushaf') && !document.hidden;
     try {
       if (want && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
       else if (!want && wakeLock) { await wakeLock.release(); wakeLock = null; }
@@ -1481,7 +1855,7 @@
   function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').textContent = window.scrollY > 180 ? 'مكتبة ' + S.name : ''; }
   window.addEventListener('scroll', onScroll, { passive: true });
 
-  window.addEventListener('hashchange', () => render(true));
+  window.addEventListener('hashchange', () => { if (!$('#sheet').hidden) closeSheet(); render(true); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); recheckLocation(false); } });
   setInterval(() => { if (!document.hidden) recheckLocation(true); }, 15 * 60000);
 

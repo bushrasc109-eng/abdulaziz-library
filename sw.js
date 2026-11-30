@@ -1,12 +1,13 @@
 /* يجعل الموقع يعمل بدون إنترنت بعد أول زيارة */
-const CACHE = 'library-v37';
+const CACHE = 'library-v38';
+const MUSHAF_CACHE = 'mushaf-v1';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/prayer.js', 'js/app.js', 'js/card.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon-180.png', 'icons/favicon-64.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== MUSHAF_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
@@ -16,6 +17,11 @@ self.addEventListener('fetch', e => {
   if (!sameOrigin && !isFont) return;
   // الصوتيات تُترك للمتصفح مباشرة (طلبات جزئية Range) — أضمن للتشغيل في الآيفون
   if (e.request.headers.has('range') || /\.(m4a|mp3|mp4)$/i.test(url.pathname)) return;
+  // المصحف: ملفات ثابتة لا تتغير — من الحفظ أولاً، وتبقى محفوظة عبر التحديثات
+  if (sameOrigin && /\/(data\/mushaf|fonts)\//.test(url.pathname)) {
+    e.respondWith(caches.open(MUSHAF_CACHE).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(res => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
   // الشبكة أولاً (لتصل التحديثات)، ثم النسخة المحفوظة عند انقطاع الإنترنت
   e.respondWith(
     fetch(e.request).then(res => {
