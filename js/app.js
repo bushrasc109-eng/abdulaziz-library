@@ -106,19 +106,34 @@
       geoStatus = err.code === 1 ? 'denied' : err.code === 3 ? 'timeout' : 'unavailable';
       refreshAll();
       if (userInitiated && geoStatus === 'denied') openLocationSheet();
-    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: userInitiated ? 0 : 10 * 60 * 1000 });
+    }, { enableHighAccuracy: false, timeout: 15000, maximumAge: userInitiated ? 0 : 2 * 60 * 1000 });
   }
 
+  let geoSuggest = null; // موقع جديد بعيد عن المدينة المختارة يدوياً
+  async function geoPermission() {
+    try { if (navigator.permissions) return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) { }
+    return 'unknown';
+  }
+  // اختار مدينة بنفسه: لا نغيّرها، لكن إن كان الإذن ممنوحاً ووجدناه بعيداً عنها نقترح التحديث
+  async function checkAwayFromManual() {
+    if (loc.source !== 'manual' || (await geoPermission()) !== 'granted') return;
+    navigator.geolocation.getCurrentPosition(async pos => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      if (P.distanceKm(lat, lng, loc.lat, loc.lng) < 25) { if (geoSuggest) { geoSuggest = null; refreshAll(); } return; }
+      const place = await placeName(lat, lng);
+      geoSuggest = { name: place.name }; refreshAll();
+    }, () => { }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 });
+  }
   async function initLocation() {
     const saved = store.get('loc', null);
-    if (saved && saved.source === 'manual') return; // اختار مدينة بنفسه — لا نغيّرها تلقائياً
-    try {
-      if (navigator.permissions) {
-        const p = await navigator.permissions.query({ name: 'geolocation' });
-        if (p.state === 'denied') { geoStatus = 'denied'; refreshAll(); return; }
-      }
-    } catch (e) { }
+    if (saved && saved.source === 'manual') { checkAwayFromManual(); return; }
+    if ((await geoPermission()) === 'denied') { geoStatus = 'denied'; refreshAll(); return; }
     requestGPS(false);
+  }
+  // عند الرجوع للموقع أو كل ١٥ دقيقة وهو مفتوح: نتحقق من الموقع من جديد
+  function recheckLocation(force) {
+    if (loc.source === 'gps' && (force || Date.now() - (loc.ts || 0) > 5 * 60000)) requestGPS(false);
+    else if (loc.source === 'manual') checkAwayFromManual();
   }
 
   const fmtTime = (d, tz) => d ? new Intl.DateTimeFormat('ar-SA', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz }).format(d) : '—';
@@ -144,6 +159,7 @@
     return loc.name;
   }
   function geoNoteHTML() {
+    if (loc.source === 'manual' && geoSuggest) return `<div class="geo-note"><span>يبدو أنك الآن في ${esc(geoSuggest.name)}، والأوقات المعروضة حسب ${esc(loc.name)}.</span><button class="btn sm" data-act="gps">حدّث حسب موقعي</button></div>`;
     if (loc.source === 'gps' || loc.source === 'manual') return '';
     if (geoStatus === 'locating' || geoStatus === 'idle') return '';
     const msg = {
@@ -1303,7 +1319,7 @@
     if (act) {
       const a = act.dataset.act;
       if (a === 'loc-sheet') openLocationSheet();
-      else if (a === 'gps') { closeSheet(); requestGPS(true); }
+      else if (a === 'gps') { closeSheet(); geoSuggest = null; requestGPS(true); }
       else if (a === 'close-sheet') closeSheet();
       else if (a === 'intro') openIntro();
       else if (a === 'share') shareSite();
@@ -1466,7 +1482,8 @@
   window.addEventListener('scroll', onScroll, { passive: true });
 
   window.addEventListener('hashchange', () => render(true));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); if (loc.source === 'gps' && Date.now() - (loc.ts || 0) > 30 * 60000) requestGPS(false); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshAll(); recheckLocation(false); } });
+  setInterval(() => { if (!document.hidden) recheckLocation(true); }, 15 * 60000);
 
   // التشغيل — الصفحة تبدأ دائماً من أعلاها
   try { history.scrollRestoration = 'manual'; } catch (e) { }
