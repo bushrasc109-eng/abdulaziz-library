@@ -687,3 +687,9 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 .m-row > svg { width: 18px; height: 18px; color: var(--gold); }
 .m-actions .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
 .m-line { gap: .15em; }
+
+/* وضع القراءة الكامل: الضغط على الصفحة يخفي الأشرطة */
+body.m-full { padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+body.m-full .topbar, body.m-full .tabbar, body.m-full .mini-player, body.m-full .m-bar, body.m-full .m-nav { display: none; }
+body.m-full .mushaf { padding-top: calc(env(safe-area-inset-top) + 6px); }
+body.m-full .m-player { bottom: calc(env(safe-area-inset-bottom) + 8px); }

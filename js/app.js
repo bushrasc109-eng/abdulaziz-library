@@ -1463,7 +1463,15 @@
     if (go) { closeSheet(); if (route.name !== 'mushaf') location.hash = '#/mushaf?p=' + go.dataset.mgo; else mShow(+go.dataset.mgo); return true; }
     const w = t.closest('#mPage .w');
     if (w && M.data && !(M.swiped && Date.now() - M.swiped < 400)) { mAyahSheet(M.data.k[+w.dataset.vi]); return true; }
+    // الضغط على الصفحة خارج الكلمات يخفي الأشرطة ويُبقي صفحة المصحف وحدها، والضغط مرة ثانية يُرجعها
+    const full = document.body.classList.contains('m-full');
+    if (route.name === 'mushaf' && !(M.swiped && Date.now() - M.swiped < 400)
+        && !t.closest('a,button,input,.sheet,.m-player') && (full || t.closest('#mPage'))) { mFull(!full); return true; }
     return false;
+  }
+  function mFull(on) {
+    document.body.classList.toggle('m-full', on);
+    if (on && !store.get('mushafFullHint', false)) { store.set('mushafFullHint', true); toast('اضغط على الصفحة مرة ثانية لإظهار الأزرار'); }
   }
 
   /* ====================== التوجيه ====================== */
@@ -1484,6 +1492,7 @@
     $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === route.name || (route.name === 'duas' && a.dataset.tab === 'home') || (route.name === 'mushaf' && a.dataset.tab === 'quran')));
     $('#main').style.zoom = route.name === 'mushaf' ? 1 : SCALES[fontLevel()];
     document.body.classList.toggle('in-mushaf', route.name === 'mushaf');
+    if (route.name !== 'mushaf') document.body.classList.remove('m-full');
     if (route.name === 'mushaf') mOpen(route.params); else if (M.playKey) mStop();
     applyScale();
     $('#backBtn').hidden = route.name === 'home';
