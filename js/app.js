@@ -207,7 +207,7 @@
   /* ====================== المكوّنات ====================== */
   function prayerHero(full) {
     const now = new Date();
-    const t = P.forDay(loc, now), nx = P.next(loc, now);
+    const nx = P.next(loc, now), t = withNextFajr(P.forDay(loc, now), nx);
     const shown = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
     const h = P.hijri(now, loc.tz);
     return `
@@ -342,7 +342,11 @@
       </section>
     </div>`;
   };
+  // بعد العشاء يكون الفجر القادم فجر الغد، فنعرض وقته هو بدل فجر اليوم الذي مضى
+  // بعد العشاء تُعرض أوقات الغد كلها (منتصف الليل والثلث الأخير لا يتغيران إلا بعد الفجر)
+  function withNextFajr(t, nx) { return (nx.key === 'fajr' && t.isha && nx.at > t.isha) ? P.forDay(loc, new Date(nx.at.getTime())) : t; }
   function timesList(t, nx, now) {
+    t = withNextFajr(t, nx);
     return P.ORDER.map(k => `
       <div class="time-row ${nx.key === k && t[k] && t[k] > now ? 'next' : ''} ${t[k] && t[k] <= now ? 'passed' : ''}">
         <span class="name">${ICON[PRAYER_ICON[k]]}${P.NAMES[k]}<span class="badge">القادمة</span></span>
