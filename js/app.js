@@ -10,7 +10,19 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   };
-  const vibrate = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } };
+  // اهتزاز خفيف: أندرويد عبر navigator.vibrate، والآيفون (لا يدعمها) عبر لمسة مفتاح مخفي يعطي اهتزازاً في سفاري (iOS 18 فأحدث)
+  let hapticLabel = null;
+  const iosHaptic = () => {
+    if (!hapticLabel) {
+      hapticLabel = document.createElement('label'); hapticLabel.setAttribute('aria-hidden', 'true');
+      hapticLabel.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:-9px;top:-9px';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
+      hapticLabel.appendChild(i); document.body.appendChild(hapticLabel);
+      hapticLabel.addEventListener('click', e => e.stopPropagation());
+    }
+    hapticLabel.click();
+  };
+  const vibrate = p => { try { if (!store.get('haptics', true)) return; if (navigator.vibrate) navigator.vibrate(p); else iosHaptic(); } catch (e) { } };
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 
@@ -1645,7 +1657,7 @@
       const nu = $(`.dhikr[data-i="${nextIdx}"] .undo-btn`, card.parentElement); if (nu) nu.hidden = false;
       if (focusOn()) setTimeout(() => card.parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
       else { const next = card.nextElementSibling; if (next && next.classList.contains('dhikr')) setTimeout(() => next.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }
-    } else { vibrate(10); const u = $('.undo-btn', card); if (u) u.hidden = false; }
+    } else { vibrate(25); const u = $('.undo-btn', card); if (u) u.hidden = false; }
     if (left === 0) { const f = $('[data-bind="adhkar-finish"]'); f.hidden = false; setTimeout(() => f.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
   }
 
@@ -1865,6 +1877,13 @@
     document.documentElement.dataset.theme = next; store.set('theme', next); syncThemeSwitch();
   });
   syncThemeSwitch();
+  const syncHapticSwitch = () => $('#hapticSwitch').setAttribute('aria-checked', String(store.get('haptics', true)));
+  $('#hapticSwitch').addEventListener('click', e => {
+    e.stopPropagation();
+    const on = !store.get('haptics', true); store.set('haptics', on); syncHapticSwitch();
+    if (on) vibrate(25);
+  });
+  syncHapticSwitch();
   function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').textContent = window.scrollY > 180 ? 'مكتبة ' + S.name : ''; }
   window.addEventListener('scroll', onScroll, { passive: true });
 
