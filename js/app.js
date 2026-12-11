@@ -11,16 +11,12 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   };
   // اهتزاز خفيف: أندرويد عبر navigator.vibrate، والآيفون (لا يدعمها) عبر لمسة مفتاح مخفي يعطي اهتزازاً في سفاري (iOS 18 فأحدث)
-  let hapticLabel = null;
+  // مفتاح جديد في كل مرة يُضغط ثم يُحذف (الطريقة المجرّبة على سفاري)
   const iosHaptic = () => {
-    if (!hapticLabel) {
-      hapticLabel = document.createElement('label'); hapticLabel.setAttribute('aria-hidden', 'true');
-      hapticLabel.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;left:-9px;top:-9px';
-      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1;
-      hapticLabel.appendChild(i); document.body.appendChild(hapticLabel);
-      hapticLabel.addEventListener('click', e => e.stopPropagation());
-    }
-    hapticLabel.click();
+    const label = document.createElement('label'); label.setAttribute('aria-hidden', 'true'); label.style.display = 'none';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', '');
+    label.appendChild(i); label.addEventListener('click', e => e.stopPropagation());
+    document.head.appendChild(label); label.click(); label.remove();
   };
   const vibrate = p => { try { if (!store.get('haptics', true)) return; if (navigator.vibrate) navigator.vibrate(p); else iosHaptic(); } catch (e) { } };
   let toastT;
