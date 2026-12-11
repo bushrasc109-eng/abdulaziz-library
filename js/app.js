@@ -11,14 +11,10 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
   };
   // اهتزاز خفيف: أندرويد عبر navigator.vibrate، والآيفون (لا يدعمها) عبر لمسة مفتاح مخفي يعطي اهتزازاً في سفاري (iOS 18 فأحدث)
-  // مفتاح جديد في كل مرة يُضغط ثم يُحذف (الطريقة المجرّبة على سفاري)
-  const iosHaptic = () => {
-    const label = document.createElement('label'); label.setAttribute('aria-hidden', 'true'); label.style.display = 'none';
-    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', '');
-    label.appendChild(i); label.addEventListener('click', e => e.stopPropagation());
-    document.head.appendChild(label); label.click(); label.remove();
-  };
-  const vibrate = p => { try { if (!store.get('haptics', true)) return; if (navigator.vibrate) navigator.vibrate(p); else iosHaptic(); } catch (e) { } };
+  // الآيفون من iOS 26.5 لا يهتز إلا إذا لمس المستخدم بنفسه مفتاحاً حقيقياً، فنضع فوق زر العدّ طبقة شفافة فيها مفتاح مخفي تستقبل اللمسة
+  const hapOn = () => store.get('haptics', true);
+  const hapHTML = (forId = '') => (!navigator.vibrate && hapOn()) ? `<label class="hap" aria-hidden="true"${forId ? ` data-for="${forId}"` : ''}><input type="checkbox" switch tabindex="-1"></label>` : '';
+  const vibrate = p => { try { if (hapOn() && navigator.vibrate) navigator.vibrate(p); } catch (e) { } };
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 
@@ -462,6 +458,7 @@
         <p class="text ${it.t.includes('﴿') ? 'q' : ''}">${it.t}</p>
         ${it.f ? `<p class="fadl">${it.f}</p>` : ''}
         <div class="counter"><span class="small muted">${it.n > 1 ? `التكرار ${N(it.n)} مرات` : 'مرة واحدة'}</span><span class="counter-actions"><button class="undo-btn" data-act="dhikr-undo" aria-label="تراجع" title="تراجع" ${i === 0 && st.r[i] === it.n ? 'hidden' : ''}>${ICON.undo}</button><span class="count-btn" data-count>${st.r[i] === 0 ? ICON.check : N(st.r[i])}</span></span></div>
+        ${hapHTML()}
       </article>`).join('')}
       <div class="card done-banner" data-bind="adhkar-finish" ${left === 0 ? '' : 'hidden'}>
         <div class="big">${ICON.heartFill}</div><h3>تقبّل الله منك</h3><p class="muted small">جعلها الله في ميزان حسناتك</p>
@@ -477,10 +474,10 @@
     <div class="tasbeeh-stage">
       <select class="field" id="tPhrase" aria-label="الذكر">${window.TASBEEH.map((p, i) => `<option value="${i}" ${i === st.p ? 'selected' : ''}>${p}</option>`).join('')}</select>
       <div class="tasbeeh-phrase" id="tText">${window.TASBEEH[st.p]}</div>
-      <button class="bead-btn" id="bead" aria-label="سبّح">
+      <div class="bead-wrap">${hapHTML('bead')}<button class="bead-btn" id="bead" aria-label="سبّح">
         <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" id="ring" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="289"/></svg>
         <span><span class="c" id="tCount">${N(st.c)}</span><span class="of" id="tOf" style="display:block">${st.target ? 'من ' + N(st.target) : 'بلا حد'}</span></span>
-      </button>
+      </button></div>
       <div class="chips" style="justify-content:center">${[33, 100, 1000, 0].map(n => `<button class="chip ${st.target === n ? 'active' : ''}" data-target="${n}">${n ? N(n) : '∞'}</button>`).join('')}</div>
       <div class="stat"><div>الدورات<b id="tRounds">${N(st.rounds)}</b></div><div>مجموع تسبيحك<b id="tTotal">${N(st.total)}</b></div></div>
       <button class="btn ghost sm" data-act="t-reset">${ICON.reset} تصفير العدّاد</button>
@@ -1707,6 +1704,9 @@
   let juzTap = { n: 0, t: 0 }, pressT;
   document.addEventListener('click', async e => {
     const t = e.target;
+    // طبقة الاهتزاز: النقرة على الطبقة تُحسب، والنقرة التي يمرّرها المتصفح بعدها للمفتاح تُتجاهل حتى لا يُعدّ مرتين
+    if (t.matches('.hap input')) return;
+    if (t.closest('.hap[data-for="bead"]')) { tasbeehTap(); return; }
     if (mClick(t)) return;
     const act = t.closest('[data-act]');
     if (act) {
@@ -1878,6 +1878,7 @@
     e.stopPropagation();
     const on = !store.get('haptics', true); store.set('haptics', on); syncHapticSwitch();
     if (on) vibrate(25);
+    if (!navigator.vibrate && (route.name === 'adhkar' || route.name === 'tasbeeh')) render(false);
   });
   syncHapticSwitch();
   function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').textContent = window.scrollY > 180 ? 'مكتبة ' + S.name : ''; }

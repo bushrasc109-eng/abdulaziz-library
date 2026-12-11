@@ -693,3 +693,9 @@ body.m-full { padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
 body.m-full .topbar, body.m-full .tabbar, body.m-full .mini-player, body.m-full .m-bar, body.m-full .m-nav { display: none; }
 body.m-full .mushaf { padding-top: calc(env(safe-area-inset-top) + 6px); }
 body.m-full .m-player { bottom: calc(env(safe-area-inset-bottom) + 8px); }
+
+/* طبقة الاهتزاز في الآيفون: شفافة فوق زر العدّ، فيها مفتاح حقيقي يستقبل لمسة الإصبع */
+.hap { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.hap input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.dhikr .undo-btn { position: relative; z-index: 2; }
+.bead-wrap { position: relative; display: grid; place-items: center; margin: 0 auto; border-radius: 50%; width: max-content; }
