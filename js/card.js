@@ -86,24 +86,33 @@
   }
 
   /* opts: { kind: 'dua'|'ayah'|'salawat', text, source, quran, bg, size, name, url, label } */
-  // يلفّ كل فقرة على حدة فتبقى الأسطر الجديدة كما كتبها الأدمن
-  function wrapParas(ctx, text, maxW) {
-    return text.split(/\n+/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).flatMap(p => wrap(ctx, p, maxW));
+  // نص النشرة كما كتبه الأدمن: كل سطر جديد يبدأ سطراً، والسطر الفارغ مسافة بين الفقرات
+  const POST_FONT = '"Noto Naskh Arabic", "Amiri", serif', POST_LH = 1.75, POST_GAP = 0.9;
+  function postLines(ctx, text, maxW) {
+    const out = [];
+    for (const raw of text.replace(/\r/g, '').split('\n')) {
+      const p = raw.replace(/[ \t]+/g, ' ').trim();
+      if (!p) { if (out.length && !out[out.length - 1].gap) out.push({ gap: true }); continue; }
+      for (const t of wrap(ctx, p, maxW)) out.push({ t });
+    }
+    while (out.length && out[out.length - 1].gap) out.pop();
+    return out;
   }
+  const postHeight = (lines, size) => lines.reduce((h, l) => h + size * (l.gap ? POST_GAP : POST_LH), 0);
 
   function draw(canvas, opts) {
     let [W, H] = SIZES[opts.size] || SIZES.story;
     const family = opts.quran ? '"Amiri Quran", "Amiri", serif' : '"Amiri", serif';
     const weight = opts.quran ? '400' : '700';
     const lhK = opts.quran ? 1.95 : 1.75;
-    // النشرة: النص يظهر كاملاً — يُصغَّر حتى ٤٠، وإن لم يتسع تطول الصورة
+    // النشرة: خط نسخ عادي بأسطرها وفقراتها، يُصغَّر حتى ٢٦، وإن لم يتسع تطول الصورة
     let fullFit = null;
     if (opts.full) {
-      const m = document.createElement('canvas').getContext('2d'), maxW = W - 200, avail = 830;
-      let size = 70, lines;
-      for (; size >= 40; size -= 2) { m.font = `${weight} ${size}px ${family}`; lines = wrapParas(m, opts.text, maxW); if (lines.length * size * lhK <= avail) break; }
-      size = Math.max(size, 40);
-      const need = lines.length * size * lhK;
+      const m = document.createElement('canvas').getContext('2d'), maxW = W - 260, avail = 912;
+      let size = 44, lines;
+      for (; size >= 26; size -= 1) { m.font = `400 ${size}px ${POST_FONT}`; lines = postLines(m, opts.text, maxW); if (postHeight(lines, size) <= avail) break; }
+      size = Math.max(size, 26);
+      const need = postHeight(lines, size);
       if (need > avail) H += Math.ceil(need - avail);
       fullFit = { size, lines };
     }
@@ -143,10 +152,16 @@
 
     // العنوان الصغير
     const labelY = story ? 384 : H * 0.12;
-    ctx.fillStyle = bg.accent;
-    ctx.font = `700 ${story ? 50 : 44}px "Noto Naskh Arabic", "Amiri", serif`;
-    ctx.fillText(opts.label, W / 2, labelY);
-    ornament(ctx, W / 2, labelY + (story ? 62 : 52), rgba(bg.accent, 0.7));
+    if (fullFit) {
+      // عنوان النشرة: أبيض عريض بلا زخرفة تحته
+      ctx.fillStyle = bg.fg; ctx.font = `700 46px ${POST_FONT}`;
+      ctx.fillText(opts.label, W / 2, labelY);
+    } else {
+      ctx.fillStyle = bg.accent;
+      ctx.font = `700 ${story ? 50 : 44}px "Noto Naskh Arabic", "Amiri", serif`;
+      ctx.fillText(opts.label, W / 2, labelY);
+      ornament(ctx, W / 2, labelY + (story ? 62 : 52), rgba(bg.accent, 0.7));
+    }
 
     // النص الرئيسي — يُصغَّر تلقائياً حتى يتسع
     // في الصورة الطويلة يبقى التذييل بنفس بعده عن الأسفل (H - 384)
@@ -154,19 +169,30 @@
     const top = labelY + (story ? 130 : 96), bottom = story ? footY - 192 : H * 0.6;
     const maxW = W - (story ? 200 : 170);
     let size = story ? 86 : 70, lines, lh;
-    if (fullFit) { size = fullFit.size; ctx.font = `${weight} ${size}px ${family}`; lines = fullFit.lines; lh = size * lhK; }
+    if (fullFit) {
+      const ptop = labelY + 100, pbottom = footY - 140, h = postHeight(fullFit.lines, fullFit.size);
+      let py = ptop + Math.max(0, (pbottom - ptop - h) / 2);
+      ctx.font = `400 ${fullFit.size}px ${POST_FONT}`; ctx.fillStyle = bg.fg;
+      for (const l of fullFit.lines) {
+        if (l.gap) { py += fullFit.size * POST_GAP; continue; }
+        ctx.fillText(l.t, W / 2, py + fullFit.size * POST_LH / 2); py += fullFit.size * POST_LH;
+      }
+    }
     else for (; size >= 34; size -= 2) {
       ctx.font = `${weight} ${size}px ${family}`;
       lines = wrap(ctx, opts.text, maxW);
       lh = size * lhK;
       if (lines.length * lh <= bottom - top) break;
     }
-    const textH = lines.length * lh;
-    let y = top + (bottom - top - textH) / 2 + lh / 2;
-    ctx.fillStyle = bg.fg;
-    ctx.shadowColor = rgba('#000000', bg.id === 'white' || bg.id === 'sand' ? 0 : 0.25); ctx.shadowBlur = 12;
-    for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lh; }
-    ctx.shadowBlur = 0;
+    let y = 0;
+    if (!fullFit) {
+      const textH = lines.length * lh;
+      y = top + (bottom - top - textH) / 2 + lh / 2;
+      ctx.fillStyle = bg.fg;
+      ctx.shadowColor = rgba('#000000', bg.id === 'white' || bg.id === 'sand' ? 0 : 0.25); ctx.shadowBlur = 12;
+      for (const ln of lines) { ctx.fillText(ln, W / 2, y); y += lh; }
+      ctx.shadowBlur = 0;
+    }
 
     // المصدر
     if (opts.source) {
@@ -197,7 +223,8 @@
         document.fonts.load('700 60px "Amiri"'),
         document.fonts.load('400 60px "Amiri Quran"'),
         document.fonts.load('700 40px "Noto Naskh Arabic"'),
-        document.fonts.load('500 40px "Noto Naskh Arabic"')
+        document.fonts.load('500 40px "Noto Naskh Arabic"'),
+        document.fonts.load('400 40px "Noto Naskh Arabic"')
       ]);
     } catch (e) { }
   }
