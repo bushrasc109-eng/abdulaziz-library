@@ -153,9 +153,10 @@
     // العنوان الصغير
     const labelY = story ? 384 : H * 0.12;
     if (fullFit) {
-      // عنوان النشرة: أبيض عريض بلا زخرفة تحته
+      // عنوان النشرة: أبيض عريض وتحته الزخرفة
       ctx.fillStyle = bg.fg; ctx.font = `700 46px ${POST_FONT}`;
       ctx.fillText(opts.label, W / 2, labelY);
+      ornament(ctx, W / 2, labelY + 62, rgba(bg.accent, 0.7));
     } else {
       ctx.fillStyle = bg.accent;
       ctx.font = `700 ${story ? 50 : 44}px "Noto Naskh Arabic", "Amiri", serif`;
@@ -170,7 +171,7 @@
     const maxW = W - (story ? 200 : 170);
     let size = story ? 86 : 70, lines, lh;
     if (fullFit) {
-      const ptop = labelY + 100, pbottom = footY - 140, h = postHeight(fullFit.lines, fullFit.size);
+      const ptop = labelY + 130, pbottom = footY - 140, h = postHeight(fullFit.lines, fullFit.size);
       let py = ptop + Math.max(0, (pbottom - ptop - h) / 2);
       ctx.font = `400 ${fullFit.size}px ${POST_FONT}`; ctx.fillStyle = bg.fg;
       for (const l of fullFit.lines) {
