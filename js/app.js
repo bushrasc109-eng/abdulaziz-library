@@ -828,7 +828,7 @@
     const long = !full && p.body.length > 260;
     const media = p.image
       ? `<img class="post-img" src="${API() + p.image}" alt="" loading="lazy" crossorigin="anonymous">`
-      : `<div class="post-band" style="background:linear-gradient(160deg, ${g[0]}, ${g[1]})">${ICON.news}</div>`;
+      : `<div class="post-band" style="background:linear-gradient(160deg, ${g[0]}, ${g[1]})"></div>`;
     return `<article class="post-card ${full ? 'full' : ''}">
       ${media}
       <div class="post-content">
@@ -892,8 +892,8 @@
     if (p.image) img = await new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = API() + p.image; });
     const c = document.createElement('canvas');
     const label = p.title.length > 34 ? p.title.slice(0, 33) + '…' : p.title;
-    const text = p.body.replace(/\s+/g, ' ').trim();
-    window.CardMaker.draw(c, { kind: 'post', label, text: text.length > 330 ? text.slice(0, 329) + '…' : text, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: (location.host + location.pathname).replace(/\/$/, ''), image: img });
+    // النص كاملاً بأسطره: تُصغَّر الكتابة، وإذا طال كثيراً تطول الصورة حتى يظهر كله
+    window.CardMaker.draw(c, { kind: 'post', label, text: p.body.trim(), full: true, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: (location.host + location.pathname).replace(/\/$/, ''), image: img });
     return new Promise(r => c.toBlob(r, 'image/png'));
   }
   function preparePostShare(p) { if (!postBlobs[p.id]) postBlobs[p.id] = buildPostBlob(p).catch(() => null); }

@@ -86,8 +86,27 @@
   }
 
   /* opts: { kind: 'dua'|'ayah'|'salawat', text, source, quran, bg, size, name, url, label } */
+  // يلفّ كل فقرة على حدة فتبقى الأسطر الجديدة كما كتبها الأدمن
+  function wrapParas(ctx, text, maxW) {
+    return text.split(/\n+/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).flatMap(p => wrap(ctx, p, maxW));
+  }
+
   function draw(canvas, opts) {
-    const [W, H] = SIZES[opts.size] || SIZES.story;
+    let [W, H] = SIZES[opts.size] || SIZES.story;
+    const family = opts.quran ? '"Amiri Quran", "Amiri", serif' : '"Amiri", serif';
+    const weight = opts.quran ? '400' : '700';
+    const lhK = opts.quran ? 1.95 : 1.75;
+    // النشرة: النص يظهر كاملاً — يُصغَّر حتى ٤٠، وإن لم يتسع تطول الصورة
+    let fullFit = null;
+    if (opts.full) {
+      const m = document.createElement('canvas').getContext('2d'), maxW = W - 200, avail = 830;
+      let size = 70, lines;
+      for (; size >= 40; size -= 2) { m.font = `${weight} ${size}px ${family}`; lines = wrapParas(m, opts.text, maxW); if (lines.length * size * lhK <= avail) break; }
+      size = Math.max(size, 40);
+      const need = lines.length * size * lhK;
+      if (need > avail) H += Math.ceil(need - avail);
+      fullFit = { size, lines };
+    }
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
     let bg = BGS.find(b => b.id === opts.bg) || BGS[0];
@@ -121,22 +140,23 @@
     ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
     // العنوان الصغير
-    const labelY = story ? H * 0.2 : H * 0.12;
+    const labelY = story ? 384 : H * 0.12;
     ctx.fillStyle = bg.accent;
     ctx.font = `700 ${story ? 50 : 44}px "Noto Naskh Arabic", "Amiri", serif`;
     ctx.fillText(opts.label, W / 2, labelY);
     ornament(ctx, W / 2, labelY + (story ? 62 : 52), rgba(bg.accent, 0.7));
 
     // النص الرئيسي — يُصغَّر تلقائياً حتى يتسع
-    const top = labelY + (story ? 130 : 96), bottom = story ? H * 0.7 : H * 0.6;
+    // في الصورة الطويلة يبقى التذييل بنفس بعده عن الأسفل (H - 384)
+    const footY = story ? H - 384 : H * 0.73;
+    const top = labelY + (story ? 130 : 96), bottom = story ? footY - 192 : H * 0.6;
     const maxW = W - (story ? 200 : 170);
-    const family = opts.quran ? '"Amiri Quran", "Amiri", serif' : '"Amiri", serif';
-    const weight = opts.quran ? '400' : '700';
     let size = story ? 86 : 70, lines, lh;
-    for (; size >= 34; size -= 2) {
+    if (fullFit) { size = fullFit.size; ctx.font = `${weight} ${size}px ${family}`; lines = fullFit.lines; lh = size * lhK; }
+    else for (; size >= 34; size -= 2) {
       ctx.font = `${weight} ${size}px ${family}`;
       lines = wrap(ctx, opts.text, maxW);
-      lh = size * (opts.quran ? 1.95 : 1.75);
+      lh = size * lhK;
       if (lines.length * lh <= bottom - top) break;
     }
     const textH = lines.length * lh;
@@ -156,7 +176,6 @@
     }
 
     // التذييل: الاسم والرابط
-    const footY = story ? H * 0.8 : H * 0.73;
     ornament(ctx, W / 2, footY, rgba(bg.accent, 0.7));
     ctx.fillStyle = rgba(bg.fg, 0.85);
     ctx.font = `500 ${story ? 36 : 30}px "Noto Naskh Arabic", serif`;
