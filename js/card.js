@@ -121,21 +121,23 @@
     glow.addColorStop(0, rgba('#ffffff', 0.08)); glow.addColorStop(1, rgba('#ffffff', 0));
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     if (opts.image) {
-      // صورة النشرة تغطي البطاقة مع طبقة داكنة لوضوح النص
+      // صورة النشرة خلفية للكلام: تغطي البطاقة، مع تظليل خفيف فقط حتى يبقى الكلام واضحاً فوق الصور الفاتحة
       const im = opts.image, s = Math.max(W / im.width, H / im.height);
       ctx.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
       const shade = ctx.createLinearGradient(0, 0, 0, H);
-      shade.addColorStop(0, 'rgba(8,18,32,.55)'); shade.addColorStop(0.5, 'rgba(8,18,32,.7)'); shade.addColorStop(1, 'rgba(8,18,32,.85)');
+      shade.addColorStop(0, 'rgba(8,18,32,.15)'); shade.addColorStop(0.5, 'rgba(8,18,32,.25)'); shade.addColorStop(1, 'rgba(8,18,32,.3)');
       ctx.fillStyle = shade; ctx.fillRect(0, 0, W, H);
     }
     drawPattern(ctx, W, H, bg);
 
-    // إطار داخلي
-    ctx.strokeStyle = rgba(bg.accent, 0.35); ctx.lineWidth = 3;
-    const fm = story ? 48 : 40;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(fm, fm, W - fm * 2, H - fm * 2, 36); else ctx.rect(fm, fm, W - fm * 2, H - fm * 2);
-    ctx.stroke();
+    // إطار داخلي (لا يُرسم فوق صورة الخلفية التي يرفعها الأدمن، فلها إطارها وتصميمها)
+    if (!opts.image) {
+      ctx.strokeStyle = rgba(bg.accent, 0.35); ctx.lineWidth = 3;
+      const fm = story ? 48 : 40;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(fm, fm, W - fm * 2, H - fm * 2, 36); else ctx.rect(fm, fm, W - fm * 2, H - fm * 2);
+      ctx.stroke();
+    }
 
     ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 

@@ -826,9 +826,8 @@
     if (!p) return '';
     const g = bgOf(p.bg).g;
     const long = !full && p.body.length > 260;
-    const media = p.image
-      ? `<img class="post-img" src="${API() + p.image}" alt="" loading="lazy" crossorigin="anonymous">`
-      : `<div class="post-band" style="background:linear-gradient(160deg, ${g[0]}, ${g[1]})"></div>`;
+    // صورة النشرة خلفية لصورة المشاركة فقط، ولا تُعرض فوق النشرة في الصفحة
+    const media = `<div class="post-band" style="background:linear-gradient(160deg, ${g[0]}, ${g[1]})"></div>`;
     return `<article class="post-card ${full ? 'full' : ''}">
       ${media}
       <div class="post-content">
@@ -977,7 +976,7 @@
         <input class="field" id="pTitle" maxlength="140" value="${p ? esc(p.title) : ''}">
         <label class="field-label" for="pBody">نص المقال</label>
         <textarea class="field" id="pBody" rows="8">${p ? esc(p.body) : ''}</textarea>
-        <label class="field-label">صورة (اختياري)</label>
+        <label class="field-label">خلفية صورة المشاركة (اختياري) — يُكتب نص النشرة فوقها عند المشاركة</label>
         <div id="pImageBox"></div>
         <input type="file" id="pImage" accept="image/*" class="field" style="padding-top:10px">
         <label class="field-label">الخلفية (تُستخدم في صورة المشاركة وإذا ما فيه صورة)</label>
