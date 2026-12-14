@@ -887,15 +887,13 @@
   // مشاركة النشرة كصورة: تُجهَّز الصورة مسبقاً لتفتح المشاركة فوراً عند الضغط
   const postBlobs = {};
   async function buildPostBlob(p) {
-    // إذا أضاف الأدمن صورة للنشرة تُشارَك هي نفسها كما هي، وإلا تُرسم الصورة التلقائية
-    if (p.image) {
-      try { const r = await fetch(API() + p.image); if (r.ok) { const b = await r.blob(); if (b.size) return b; } } catch (e) { }
-    }
     await window.CardMaker.ready();
+    let img = null;
+    if (p.image) img = await new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = API() + p.image; });
     const c = document.createElement('canvas');
     const label = p.title.length > 34 ? p.title.slice(0, 33) + '…' : p.title;
     // النص كاملاً بأسطره: تُصغَّر الكتابة، وإذا طال كثيراً تطول الصورة حتى يظهر كله
-    window.CardMaker.draw(c, { kind: 'post', label, text: p.body.trim(), full: true, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: (location.host + location.pathname).replace(/\/$/, ''), image: null });
+    window.CardMaker.draw(c, { kind: 'post', label, text: p.body.trim(), full: true, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: (location.host + location.pathname).replace(/\/$/, ''), image: img });
     return new Promise(r => c.toBlob(r, 'image/png'));
   }
   function preparePostShare(p) { if (!postBlobs[p.id]) postBlobs[p.id] = buildPostBlob(p).catch(() => null); }
@@ -903,7 +901,7 @@
     const p = postCache[id] || store.get('activePost', null); if (!p) return;
     preparePostShare(p);
     const blob = await postBlobs[id]; if (!blob) { toast('تعذّر تجهيز الصورة'); return; }
-    const type = blob.type || 'image/png', file = new File([blob], 'نشرة.' + (type.includes('jpeg') ? 'jpg' : type.split('/')[1] || 'png'), { type });
+    const file = new File([blob], 'نشرة.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
