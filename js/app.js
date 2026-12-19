@@ -231,7 +231,7 @@
     </section>`;
   }
 
-  function sectionDivider() { return `<div class="divider" aria-hidden="true">${ICON.orn}</div>`; }
+  function sectionDivider(plain) { return plain ? '<div class="divider plain" aria-hidden="true"></div>' : `<div class="divider" aria-hidden="true">${ICON.orn}</div>`; }
 
   function shareCard() {
     return `
@@ -287,18 +287,18 @@
         <p class="gold" style="margin:0;color:var(--on-sea-accent)">صدقة جارية</p>
         <h2 style="color:#fbf6ec">أثرٌ يبقى، وأجرٌ يمتد</h2>
         <p class="small" style="opacity:.9;margin:6px 0 0">ساهم في صدقة جارية يجري أجرها ما بقي الناس ينتفعون بها.</p>
-        <div class="box"><b>صدقة جارية للوالد ${esc(S.name)} رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
+        <div class="box"><b>صدقة جارية للوالد ${esc(S.name)}<br>رحمه الله</b><div class="small" style="opacity:.75">${esc(S.donateLabel)}</div></div>
         <div class="donate-options">
           <a class="donate-opt" href="${S.waterUrl}" target="_blank" rel="noopener">${ICON.drop}<b>سقيا الماء</b><span>تبرّع الآن</span></a>
           <a class="donate-opt" href="${S.mosqueUrl}" target="_blank" rel="noopener">${ICON.mosque}<b>العناية بالمساجد</b><span>تبرّع الآن</span></a>
         </div>
       </section>
     </div>
-    ${sectionDivider()}
+    ${sectionDivider(true)}
     <blockquote class="center" style="margin:0">
-      <p style="font-family:var(--font-display);font-size:22px;line-height:2;color:var(--primary);margin:0">«اللهم اجعل قبره روضةً من رياض الجنة، ولا تجعله حفرةً من حفر النار»</p>
+      <p style="font-family:var(--font-display);font-size:22px;line-height:2;color:var(--primary);margin:0">«اللهم اجعل قبره روضةً من رياض الجنة»</p>
     </blockquote>
-    ${sectionDivider()}
+    ${sectionDivider(true)}
     ${shareCard()}
     <p class="foot">صدقة جارية للوالد ${esc(S.name)} — رحمه الله<br>
     <button class="link-btn" data-act="intro">عن الصفحة</button></p>`;
@@ -1880,7 +1880,7 @@
     if (!navigator.vibrate && (route.name === 'adhkar' || route.name === 'tasbeeh')) render(false);
   });
   syncHapticSwitch();
-  function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').textContent = window.scrollY > 180 ? 'مكتبة ' + S.name : ''; }
+  function onScroll() { $('#topbar').classList.toggle('has-title', route.name !== 'home' || window.scrollY > 180); if (route.name === 'home') $('#topbarTitle').innerHTML = window.scrollY > 180 ? `<span class="title-logo" role="img" aria-label="مكتبة ${esc(S.name)}"></span>` : ''; }
   window.addEventListener('scroll', onScroll, { passive: true });
 
   window.addEventListener('hashchange', () => { if (!$('#sheet').hidden) closeSheet(); render(true); });
