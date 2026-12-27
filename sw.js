@@ -1,5 +1,5 @@
 /* يجعل الموقع يعمل بدون إنترنت بعد أول زيارة */
-const CACHE = 'library-v54';
+const CACHE = 'library-v55';
 const MUSHAF_CACHE = 'mushaf-v1';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/prayer.js', 'js/app.js', 'js/card.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/icon-180.png', 'icons/favicon-64.png', 'icons/title-logo.png'];
 
@@ -54,6 +54,8 @@ self.addEventListener('notificationclick', e => {
   // بلا موقعه المحفوظ فيطلب الموقع من جديد. نفتح نفس الصفحة (#...) داخل نسخة الموقع المثبّتة نفسها.
   const raw = (e.notification.data && e.notification.data.url) || './';
   let hash = ''; try { hash = new URL(raw, self.registration.scope).hash; } catch (err) { }
+  // إشعار سورة الكهف يحمل رابط quran.com: نفتحها في مصحف الموقع
+  const q = raw.match(/quran\.com\/ar\/(\d+)/); if (q) hash = `#/mushaf?s=${q[1]}&w=${q[1]}`;
   const url = self.registration.scope + hash;
   e.waitUntil((async () => {
     const wins = await clients.matchAll({ type: 'window', includeUncontrolled: true });

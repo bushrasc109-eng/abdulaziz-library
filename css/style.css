@@ -640,6 +640,10 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 .m-sheet.opening { display: flex; flex-direction: column; justify-content: center; }
 .m-pno { text-align: center; font-family: var(--font-body); font-size: 13px; color: var(--muted); margin-top: 4px; }
 .m-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; font-family: var(--font-body); font-size: 15px; color: var(--muted); padding: 60px 10px; }
+.m-keep { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 8px; padding: 8px 14px; min-height: 44px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); color: var(--muted); font-size: 14px; text-align: right; }
+.m-keep svg { width: 16px; height: 16px; flex: none; }
+.m-keep span { flex: 1; }
+.m-keep b { color: var(--primary); }
 .m-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .m-navbtn { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: 15px; min-height: 44px; }
 .m-navbtn svg { width: 18px; height: 18px; }
@@ -689,7 +693,7 @@ textarea.field { min-height: 160px; padding: 12px 14px; line-height: 1.9; resize
 
 /* وضع القراءة الكامل: الضغط على الصفحة يخفي الأشرطة */
 body.m-full { padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
-body.m-full .topbar, body.m-full .tabbar, body.m-full .mini-player, body.m-full .m-bar, body.m-full .m-nav { display: none; }
+body.m-full .topbar, body.m-full .tabbar, body.m-full .mini-player, body.m-full .m-bar, body.m-full .m-keep, body.m-full .m-nav { display: none; }
 body.m-full .mushaf { padding-top: calc(env(safe-area-inset-top) + 6px); }
 body.m-full .m-player { bottom: calc(env(safe-area-inset-bottom) + 8px); }
 

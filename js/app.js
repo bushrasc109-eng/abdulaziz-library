@@ -185,7 +185,7 @@
     const before = k => t[k] && now < t[k];
     const add = (icon, title, sub, href) => items.push({ icon, title, sub, href });
     const friday = (wd === 5 && before('maghrib')) || (wd === 4 && after('maghrib'));
-    if (friday) add('book', 'سورة الكهف', 'من قرأها يوم الجمعة أضاء له من النور ما بين الجمعتين', '#/mushaf?s=18');
+    if (friday) add('book', 'سورة الكهف', 'من قرأها يوم الجمعة أضاء له من النور ما بين الجمعتين', '#/mushaf?s=18&w=18');
     if (wd === 5 && after('asr') && before('maghrib')) add('heart', 'ساعة الإجابة', 'آخر ساعة بعد عصر الجمعة — ادعُ له فيها');
     if (friday) add('heart', 'الإكثار من الصلاة على النبي ﷺ', 'في ليلة الجمعة ويومها', '#/tasbeeh?p=8');
     if (after('fajr') && before('dhuhr')) {
@@ -196,7 +196,7 @@
     } else if (after('maghrib') && before('isha')) {
       add('sunset', 'أذكار المساء', 'ما زال وقتها', '#/adhkar?c=evening');
     } else if (after('isha') || before('fajr')) {
-      add('book', 'سورة الملك', '«هي المانعة، تنجي من عذاب القبر»', '#/mushaf?s=67');
+      add('book', 'سورة الملك', '«هي المانعة، تنجي من عذاب القبر»', '#/mushaf?s=67&w=67');
       add('moon', 'أذكار النوم والوتر', 'اختم يومك بالذكر وصلاة الوتر', '#/adhkar?c=sleep');
     } else if (after('dhuhr') && before('asr')) {
       add('mosque', 'أذكار بعد الصلاة', 'التسبيح والتحميد والتكبير ٣٣', '#/adhkar?c=prayer');
@@ -381,7 +381,7 @@
       ${mMarkNow ? `<a class="feature-link" href="#/mushaf?p=${mMarkNow.p}">${BOOKMARK}<span><h3>العلامة</h3><p>${ayahLabel(mMarkNow.k)}</p></span>${ICON.chev}</a>` : ''}
       <section>
         <h3 style="margin-bottom:10px">سور مختارة</h3>
-        <div class="surah-grid">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why)).join('')}</div>
+        <div class="surah-grid">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why, true)).join('')}</div>
       </section>
       <section class="card">
         <div class="row between"><h3>ختمة القرآن</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
@@ -419,9 +419,9 @@
     let read = 0; for (const j in per) if (done.includes(+j)) read += per[j];
     return Math.round(read / total * 100);
   }
-  function surahLink(n, why) {
+  function surahLink(n, why, side) {
     const pct = surahReadPct(n);
-    return `<a class="surah ${pct >= 100 ? 'read-full' : pct ? 'read-part' : ''}" style="--p:${pct}%" title="${pct ? 'مقروء ' + pct + '٪' : ''}" href="#/mushaf?s=${n}" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
+    return `<a class="surah ${pct >= 100 ? 'read-full' : pct ? 'read-part' : ''}" style="--p:${pct}%" title="${pct ? 'مقروء ' + pct + '٪' : ''}" href="#/mushaf?s=${n}${side ? '&w=' + n : ''}" data-surah="${n}" data-name="${window.SURAHS[n - 1]}"><span class="no">${N(n)}</span><span><b>${window.SURAHS[n - 1]}</b>${why ? `<small>${why}</small>` : ''}</span></a>`;
   }
 
   function defaultAdhkarCat() {
@@ -1156,7 +1156,9 @@
   pages.mushaf = (params) => {
     const p = Math.max(1, Math.min(604, +params.p || store.get('mushafPage', 1)));
     M.page = p;
+    const mine = store.get('mushafPage', null);
     return `<div class="mushaf" id="mushaf">
+      ${params.w && mine ? `<button class="m-keep" data-act="m-mine">${BOOKMARK}<span>موضع قراءتك محفوظ: صفحة ${N(mine)}</span><b>ارجع له</b></button>` : ''}
       <div class="m-bar"><span data-m="juz"></span><button class="m-title" data-act="m-index" aria-label="فهرس المصحف"><b data-m="surah">المصحف</b><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span data-m="hizb"></span></div>
       <div class="m-sheet" id="mPage"><div class="m-empty">جارٍ فتح الصفحة…</div></div>
       <div class="m-nav">
@@ -1169,15 +1171,36 @@
   };
   async function mOpen(params) {
     let p = +params.p || 0;
+    if (!p && params.w) p = sidePlace(+params.w);
     if (!p && (params.s || params.j)) {
       try { const idx = await mIndex(); p = params.s ? idx.s[+params.s - 1] : idx.j[+params.j - 1]; } catch (e) { }
     }
     mShow(p || store.get('mushafPage', 1));
     mPlayerUI();
   }
-  async function mShow(p) {
+  // قراءة جانبية (w = رقم السورة): سور الوقت كالكهف والملك والسور المختارة
+  // لها موضعها الخاص، ولا تغيّر موضع «أكمل القراءة»
+  function sidePlace(n) {
+    const x = store.get('mushafSide', {})[n];
+    // البقرة تُقرأ على أيام، وغيرها يبدأ من أوله في المرة التالية
+    return x && Date.now() - x.at < (n === 2 ? 30 * 24 : 12) * 3600000 ? x.p : 0;
+  }
+  async function saveSide(n, p) {
+    let idx; try { idx = await mIndex(); } catch (e) { return; }
+    const v = idx.v[n - 1]; if (!v) return;
+    const all = store.get('mushafSide', {});
+    if (p > v[0] && p < v[v.length - 1]) all[n] = { p, at: Date.now() }; else delete all[n];
+    store.set('mushafSide', all);
+  }
+  // own: انتقال مقصود (الفهرس أو العلامة أو رقم صفحة) يرجع للقراءة الأساسية
+  async function mShow(p, own) {
     p = Math.max(1, Math.min(604, p | 0)); M.page = p;
-    if (route.name === 'mushaf') { route.params = { p: String(p) }; history.replaceState(null, '', '#/mushaf?p=' + p); }
+    const side = own ? 0 : +route.params.w || 0;
+    if (route.name === 'mushaf') {
+      route.params = side ? { p: String(p), w: String(side) } : { p: String(p) };
+      history.replaceState(null, '', '#/mushaf?p=' + p + (side ? '&w=' + side : ''));
+    }
+    if (!side && $('.m-keep')) $('.m-keep').remove();
     const box = $('#mPage'); if (!box) return;
     $('[data-m="pno"]').textContent = 'صفحة ' + N(p);
     mZoomUI();
@@ -1185,7 +1208,8 @@
       const [d] = await Promise.all([mPageData(p), mPageFont(p), mBaseFonts()]);
       if (M.page !== p || !$('#mPage')) return;
       M.data = d; mDraw();
-      store.set('mushafPage', p); store.set('mushafPageSurah', surahOfKey(d.k[0]));
+      if (side) saveSide(side, p);
+      else { store.set('mushafPage', p); store.set('mushafPageSurah', surahOfKey(d.k[0])); }
       const top = $('#mushaf').getBoundingClientRect().top + window.scrollY - 70;
       if (window.scrollY > top) window.scrollTo({ top, behavior: 'instant' });
       [p + 1, p - 1].filter(x => x >= 1 && x <= 604).forEach(x => { mPageData(x).catch(() => { }); mPageFont(x).catch(() => { }); });
@@ -1420,7 +1444,7 @@
   function mGo() {
     const v = +toLatinDigits(($('#mGoPage') || {}).value || '').trim();
     if (!(v >= 1 && v <= 604)) { toast('اكتب رقم صفحة من ١ إلى ٦٠٤'); return; }
-    closeSheet(); mShow(v);
+    closeSheet(); mShow(v, true);
   }
   function mTurn(d) { if (route.name === 'mushaf') mShow(M.page + d); }
   let mTouch = null;
@@ -1446,6 +1470,7 @@
       else if (a === 'm-index') mIndexSheet(act.dataset.tab);
       else if (a === 'm-go') mGo();
       else if (a === 'm-retry') mShow(M.page);
+      else if (a === 'm-mine') mShow(store.get('mushafPage', 1), true);
       else if (a === 'm-download') mDownloadAll();
       else if (a === 'm-dlsheet') mDlSheet();
       else if (a === 'm-play') { closeSheet(); mStart(key); }
@@ -1468,7 +1493,7 @@
     const rc = t.closest('[data-reciter]');
     if (rc) { store.set('reciter', rc.dataset.reciter); closeSheet(); toast('القارئ: ' + mReciter().name); if (M.playKey) mStart(M.playKey); return true; }
     const go = t.closest('[data-mgo]');
-    if (go) { closeSheet(); if (route.name !== 'mushaf') location.hash = '#/mushaf?p=' + go.dataset.mgo; else mShow(+go.dataset.mgo); return true; }
+    if (go) { closeSheet(); if (route.name !== 'mushaf') location.hash = '#/mushaf?p=' + go.dataset.mgo; else mShow(+go.dataset.mgo, true); return true; }
     const w = t.closest('#mPage .w');
     if (w && M.data && !(M.swiped && Date.now() - M.swiped < 400)) { mAyahSheet(M.data.k[+w.dataset.vi]); return true; }
     // الضغط على الصفحة خارج الكلمات يخفي الأشرطة ويُبقي صفحة المصحف وحدها، والضغط مرة ثانية يُرجعها
