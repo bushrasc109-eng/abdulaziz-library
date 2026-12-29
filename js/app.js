@@ -611,7 +611,7 @@
 
   /* ====================== تنبيهات الأذان والأذكار ====================== */
   const NOTIFY_DEFAULT = { prayers: ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'], offsets: [0], morning: true, evening: true, kahf: true, night: false };
-  const DHIKR_DEFAULT = { on: false, every: 3, from: 8, to: 22, types: ['tasbih', 'tahmid', 'salawat'], hajj: true };
+  const DHIKR_DEFAULT = { on: false, every: 3, from: 8, to: 22, types: ['tasbih', 'tahmid', 'salawat'], custom: [], hajj: true };
   function notifyState() { const s = store.get('notify', {}); return { on: !!s.on, prefs: Object.assign({}, NOTIFY_DEFAULT, s.prefs || {}), dhikr: Object.assign({}, DHIKR_DEFAULT, s.dhikr || {}) }; }
   // ما يُرسل للخادم: تنبيهات الصلاة (إن كانت مفعّلة) + تذكير الذكر (إن كان مفعّلاً)
   function serverPrefs(st) {
@@ -665,7 +665,7 @@
         toast('تم إيقاف تنبيهات الأذان');
       }
     } catch (e) {
-      st.on = false; setNotifyState(st);
+      const cur = notifyState(); cur.on = false; setNotifyState(cur);
       toast('تعذّر تفعيل التنبيهات — حاول مرة أخرى');
     } finally { notifyBusy = false; renderNotifySheet(); refreshAll(); }
   }
@@ -707,11 +707,23 @@
         <p class="xs muted" style="margin:6px 0 0">لا يصلك تذكير خارج هذا الوقت، ولا يتزامن مع وقت الأذان.</p>
         <h3 class="notify-h">نوع الذكر</h3>
         <div class="chips wrap">${DHIKR_TYPES.map(([k, l]) => chip('data-dhikr-type', k, d.types.includes(k), l)).join('')}</div>
+        <h3 class="notify-h">ذكرك الخاص</h3>
+        ${d.custom.length ? `<div class="own-list">${d.custom.map((c, i) => `<div class="own-item"><span>${esc(c)}</span><button data-dhikr-del="${i}" aria-label="حذف: ${esc(c)}">حذف</button></div>`).join('')}</div>` : ''}
+        ${d.custom.length < CUSTOM_MAX ? `<div class="m-go"><input class="field" id="dOwn" data-nofocus maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="اكتب ذكراً أو دعاءً" aria-label="ذكرك الخاص"><button class="btn sm" data-act="dhikr-add">إضافة</button></div>` : `<p class="xs muted" style="margin:6px 0 0">وصلت للحد الأعلى (${N(CUSTOM_MAX)} أذكار). احذف واحداً لتضيف غيره.</p>`}
+        <p class="xs muted" style="margin:6px 0 0">يصلك ضمن التنبيهات بالتناوب مع الأذكار التي اخترتها. يُحفظ في خدمة التنبيهات لإرساله إلى جهازك.</p>
         <p class="xs muted" style="margin:6px 0 0">تتناوب التذكيرات بين الأذكار التي اخترتها، ويُرفَق بكل تذكير فضلُه من السنة النبوية.</p>
         <div class="notify-row" style="margin-top:12px"><span><b>تكبيرات عشر ذي الحجة</b><span class="small muted" style="display:block">من ١ إلى ١٣ ذي الحجة يصبح التذكير بالتكبير تلقائياً</span></span>
           <button class="switch" role="switch" aria-checked="${!!d.hajj}" aria-label="تكبيرات عشر ذي الحجة" data-dhikr-hajj></button></div>
         ${d.on ? `<button class="btn ghost block" style="margin-top:16px" data-act="notify-test">${ICON.bell} أرسل تنبيهاً تجريبياً</button>` : ''}
       </div>`;
+  }
+  const CUSTOM_MAX = 5;
+  function addDhikr() {
+    const v = ($('#dOwn').value || '').replace(/\s+/g, ' ').trim();
+    if (!v) { toast('اكتب الذكر أولاً'); return; }
+    if (notifyState().dhikr.custom.includes(v)) { toast('هذا الذكر مضاف من قبل'); return; }
+    updateDhikr(d => { d.custom = d.custom.concat(v).slice(0, CUSTOM_MAX); });
+    toast('أُضيف ذكرك إلى التنبيهات');
   }
   function renderDhikrSheet() { const sh = $('#sheet'); if (sh && !sh.hidden && sh.dataset.kind === 'dhikr') { const y = sh.scrollTop; sh.innerHTML = '<div class="grip"></div>' + dhikrSheetHTML(); sh.scrollTop = y; } }
   function openDhikrSheet() { openSheet(dhikrSheetHTML()); $('#sheet').dataset.kind = 'dhikr'; }
@@ -742,7 +754,8 @@
         toast('تم إيقاف تذكير الذكر');
       }
     } catch (e) {
-      st.dhikr.on = false; setNotifyState(st);
+      // نقرأ الإعدادات من جديد حتى لا يضيع ما أضافه الشخص أثناء الانتظار
+      const cur = notifyState(); cur.dhikr.on = false; setNotifyState(cur);
       toast('تعذّر تفعيل التذكير — حاول مرة أخرى');
     } finally { notifyBusy = false; renderDhikrSheet(); refreshDhikrButton(); }
   }
@@ -1047,7 +1060,8 @@
   const CARD_KINDS = {
     dua: { label: 'دعاء', tab: 'دعاء', list: () => window.DUAS },
     ayah: { label: 'قال الله تعالى', tab: 'آية', list: () => window.CARD_AYAT },
-    salawat: { label: 'صلّوا على النبي ﷺ', tab: 'الصلاة على النبي ﷺ', list: () => window.CARD_SALAWAT }
+    salawat: { label: 'صلّوا على النبي ﷺ', tab: 'الصلاة على النبي ﷺ', list: () => window.CARD_SALAWAT },
+    own: { label: 'دعاء', tab: 'دعاؤك الخاص', list: () => [{ t: store.get('cardOwn', '') }] }
   };
   function cardState() {
     const st = Object.assign({ kind: 'dua', i: window.DUAS.findIndex(d => d.t.startsWith('اللهم اجعل قبره روضةً')), bg: 'navy', size: 'story' }, store.get('card', {}));
@@ -1056,6 +1070,7 @@
     if (!(st.i >= 0 && st.i < list.length)) st.i = 0;
     return st;
   }
+  const OWN_MAX = 300;
   const shortText = t => { const c = t.replace(/[﴿﴾]/g, ''); return c.length > 60 ? c.slice(0, 60) + '…' : c; };
   pages.card = (params) => {
     if (params.t && CARD_KINDS[params.t]) { const st = cardState(); st.kind = params.t; st.i = +params.i || 0; store.set('card', st); }
@@ -1064,8 +1079,10 @@
     <div class="page-head"><h2>شارك كصورة</h2><p class="muted small">اختر النص والخلفية، ثم شارك البطاقة في الحالة أو القصص</p></div>
     <div class="card-preview"><canvas id="cardCanvas" aria-label="معاينة البطاقة" role="img"></canvas></div>
     <div class="stack" style="margin-top:18px">
-      <div class="chips" role="tablist" aria-label="نوع النص">${Object.entries(CARD_KINDS).map(([k, v]) => `<button class="chip ${k === st.kind ? 'active' : ''}" data-card-kind="${k}">${v.tab}</button>`).join('')}</div>
-      <select class="field" id="cardText" aria-label="النص">${list.map((d, i) => `<option value="${i}" ${i === st.i ? 'selected' : ''}>${esc(shortText(d.t))}</option>`).join('')}</select>
+      <div class="chips wrap" role="tablist" aria-label="نوع النص">${Object.entries(CARD_KINDS).map(([k, v]) => `<button class="chip ${k === st.kind ? 'active' : ''}" data-card-kind="${k}">${v.tab}</button>`).join('')}</div>
+      ${st.kind === 'own' ? `<div><textarea class="field own-dua" id="cardOwn" rows="4" maxlength="${OWN_MAX}" placeholder="اكتب دعاءك هنا، ويظهر على الصورة مباشرة" aria-label="دعاؤك الخاص">${esc(list[0].t)}</textarea>
+        <p class="xs muted" style="margin:6px 0 0">يبقى محفوظاً في جهازك فقط، ولا يراه أحد إلا إذا شاركت الصورة.</p></div>`
+      : `<select class="field" id="cardText" aria-label="النص">${list.map((d, i) => `<option value="${i}" ${i === st.i ? 'selected' : ''}>${esc(shortText(d.t))}</option>`).join('')}</select>`}
       <div>
         <p class="small muted" style="margin:0 0 8px">الخلفية</p>
         <div class="bg-swatches">${window.CardMaker.BGS.map(b => `<button class="swatch ${b.id === st.bg ? 'active' : ''}" data-card-bg="${b.id}" style="background:linear-gradient(160deg, ${b.g[0]}, ${b.g[1]})" aria-label="خلفية ${b.name}"><span>${b.name}</span></button>`).join('')}</div>
@@ -1078,30 +1095,52 @@
         <button class="btn gold-btn" data-act="card-share">${ICON.share} مشاركة الصورة</button>
         <button class="btn ghost" data-act="card-save">${ICON.download} حفظ الصورة</button>
       </div>
+      ${isIOS ? '<p class="xs muted center" style="margin:0">عند الحفظ اختر «حفظ الصورة» (Save Image) لتنزل في ألبوم الصور</p>' : ''}
     </div>`;
   };
   async function drawCard() {
     const c = $('#cardCanvas'); if (!c) return;
     const st = cardState(), item = CARD_KINDS[st.kind].list()[st.i];
     await window.CardMaker.ready();
-    const quran = st.kind === 'ayah' || !!item.q || /^﴿/.test(item.t);
+    const quran = st.kind !== 'own' && (st.kind === 'ayah' || !!item.q || /^﴿/.test(item.t));
     window.CardMaker.draw(c, {
       kind: st.kind, label: CARD_KINDS[st.kind].label,
-      text: item.t.replace(/[﴿﴾]/g, '').trim(), quran,
+      text: st.kind === 'own' ? item.t.trim() || 'اكتب دعاءك…' : item.t.replace(/[﴿﴾]/g, '').trim(), quran, own: st.kind === 'own',
       source: item.s || '', bg: st.bg, size: st.size,
       name: S.name, url: (location.host + location.pathname).replace(/\/$/, '')
     });
+    prepareCardBlob();
   }
   function setCard(patch) { store.set('card', Object.assign(cardState(), patch)); render(false); }
-  function cardBlob() { return new Promise(r => $('#cardCanvas').toBlob(r, 'image/png')); }
+  // نجهّز ملف الصورة بعد كل رسم: الآيفون يرفض فتح قائمة المشاركة إذا تأخرت عن الضغطة
+  let cardBlobP = null, cardBlobT;
+  function cardBlob() { return cardBlobP || (cardBlobP = new Promise(r => $('#cardCanvas').toBlob(r, 'image/png'))); }
+  function prepareCardBlob() { cardBlobP = null; clearTimeout(cardBlobT); cardBlobT = setTimeout(() => { if ($('#cardCanvas')) cardBlob(); }, 250); }
+  // الموقع لا يستطيع الحفظ في ألبوم الآيفون مباشرة: نفتح قائمة المشاركة وفيها «حفظ الصورة»،
+  // وإن تعذّرت نعرض الصورة نفسها ليضغط عليها مطوّلاً، بدل صفحة الملف
+  function imageSheet(blob) {
+    const u = URL.createObjectURL(blob);
+    openSheet(`<h2 id="sheetTitle" class="center">حفظ الصورة</h2><p class="center muted small" style="margin:4px 0 12px">اضغط على الصورة مطوّلاً، ثم اختر «حفظ في الصور» (Save to Photos)</p><img class="save-img" src="${u}" alt="الصورة الجاهزة للحفظ">`);
+  }
+  async function saveImage(blob) {
+    if (!isIOS) return saveBlob(blob);
+    const file = new File([blob], 'صدقة-جارية.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    imageSheet(blob);
+  }
+  const ownEmpty = () => { if (!$('#cardOwn') || $('#cardOwn').value.trim()) return false; toast('اكتب دعاءك أولاً'); $('#cardOwn').focus(); return true; };
   function saveBlob(blob) {
+    if (isIOS) return imageSheet(blob);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'صدقة-جارية.png';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(isIOS ? 'إذا فُتحت الصورة: اضغط عليها مطوّلاً ثم «حفظ في الصور»' : 'تم حفظ الصورة');
+    toast('تم حفظ الصورة');
   }
   async function shareCardImage() {
+    if (ownEmpty()) return;
     const blob = await cardBlob(); if (!blob) return;
     const file = new File([blob], 'صدقة-جارية.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1276,7 +1315,14 @@
   }
   function mMark() {
     const d = M.data; if (!d) return;
-    $$('#mPage .w').forEach(w => { const k = d.k[+w.dataset.vi]; w.classList.toggle('sel', k === M.sel); w.classList.toggle('play', k === M.playKey && !!M.audio && !M.audio.paused); });
+    const mark = (store.get('mushafMark', null) || {}).k;
+    $$('#mPage .w').forEach(w => { const k = d.k[+w.dataset.vi]; w.classList.toggle('marked', k === mark); w.classList.toggle('sel', k === M.sel); w.classList.toggle('play', k === M.playKey && !!M.audio && !M.audio.paused); });
+    // تظليل العلامة متصل: نملأ الفراغ بين كل كلمتين متجاورتين على نفس السطر
+    const ms = $$('#mPage .w.marked'), box = ms.map(w => w.getBoundingClientRect()), same = i => i > 0 && i < ms.length && Math.abs(box[i].top - box[i - 1].top) < 4;
+    ms.forEach((w, i) => {
+      w.style.setProperty('--gap', same(i) ? Math.max(0, box[i - 1].left - box[i].right) + 0.5 + 'px' : '0px');
+      w.classList.toggle('mk-a', !same(i)); w.classList.toggle('mk-z', !same(i + 1));
+    });
   }
   function mAyahSheet(key) {
     M.sel = key; mMark();
@@ -1480,7 +1526,7 @@
         const m = store.get('mushafMark', null);
         if (m && m.k === key) { store.set('mushafMark', null); toast('أُزيلت العلامة'); }
         else { store.set('mushafMark', { k: key, p: M.page }); toast('وُضعت العلامة على ' + ayahLabel(key)); }
-        closeSheet();
+        closeSheet(); mMark();
       }
       else if (a === 'm-ptoggle') { const au = mAudio(); if (au.paused) au.play().catch(() => toast('تعذّر التشغيل — تحقق من الإنترنت')); else au.pause(); }
       else if (a === 'm-stop') mStop();
@@ -1585,7 +1631,7 @@
     sh.innerHTML = '<div class="grip"></div>' + html;
     sh.hidden = false; bd.hidden = false;
     document.body.style.overflow = 'hidden';
-    setTimeout(() => { const f = sh.querySelector('input,button.btn'); f && f.focus({ preventScroll: true }); }, 50);
+    setTimeout(() => { const f = sh.querySelector('input:not([data-nofocus]),button.btn'); f && f.focus({ preventScroll: true }); }, 50);
   }
   function closeSheet() { if (M.sel) { M.sel = null; mMark(); } delete $('#sheet').dataset.kind; $('#sheet').hidden = true; $('#sheetBackdrop').hidden = true; document.body.style.overflow = ''; }
 
@@ -1763,7 +1809,8 @@
       else if (a === 'notify-test') testNotify();
       else if (a === 'dhikr-sheet') openDhikrSheet();
       else if (a === 'dhikr-toggle') toggleDhikr();
-      else if (a === 'card-save') cardBlob().then(b => b && saveBlob(b));
+      else if (a === 'dhikr-add') addDhikr();
+      else if (a === 'card-save') { if (!ownEmpty()) cardBlob().then(b => b && saveImage(b)); }
       else if (a === 'focus-toggle') { store.set('adhkarFocus', !focusOn()); render(false); }
       else if (a === 'khatma-reset') {
         openSheet(`<h2 id="sheetTitle" class="center">ابدأ ختمة جديدة؟</h2>
@@ -1777,7 +1824,8 @@
       return;
     }
     const de = t.closest('[data-dhikr-every]'); if (de) { updateDhikr(d => { d.every = +de.dataset.dhikrEvery; }); return; }
-    const dty = t.closest('[data-dhikr-type]'); if (dty) { updateDhikr(d => { const k = dty.dataset.dhikrType; d.types = d.types.includes(k) ? d.types.filter(x => x !== k) : d.types.concat(k); if (!d.types.length) d.types = [k]; }); return; }
+    const dty = t.closest('[data-dhikr-type]'); if (dty) { updateDhikr(d => { const k = dty.dataset.dhikrType; d.types = d.types.includes(k) ? d.types.filter(x => x !== k) : d.types.concat(k); if (!d.types.length && !d.custom.length) d.types = [k]; }); return; }
+    const ddel = t.closest('[data-dhikr-del]'); if (ddel) { updateDhikr(d => { d.custom = d.custom.filter((_, i) => i !== +ddel.dataset.dhikrDel); if (!d.types.length && !d.custom.length) d.types = DHIKR_DEFAULT.types.slice(); }); return; }
     if (t.closest('[data-dhikr-hajj]')) { updateDhikr(d => { d.hajj = !d.hajj; }); return; }
     const no = t.closest('[data-notify-offset]'); if (no) { updateNotifyPrefs(p => { const o = +no.dataset.notifyOffset; p.offsets = p.offsets.includes(o) ? p.offsets.filter(x => x !== o) : p.offsets.concat(o); if (!p.offsets.length) p.offsets = [0]; }); return; }
     const np = t.closest('[data-notify-prayer]'); if (np) { updateNotifyPrefs(p => { const k = np.dataset.notifyPrayer; p.prayers = p.prayers.includes(k) ? p.prayers.filter(x => x !== k) : p.prayers.concat(k); }); return; }
@@ -1829,6 +1877,7 @@
   }
 
   document.addEventListener('input', e => {
+    if (e.target.id === 'cardOwn') { store.set('cardOwn', e.target.value); drawCard(); return; }
     if (e.target.id === 'citySearch') $('#cityList').innerHTML = cityButtons(e.target.value);
     if (e.target.id === 'surahSearch') {
       const q = norm(e.target.value);
@@ -1845,6 +1894,7 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeSheet();
+    if (e.key === 'Enter' && e.target.id === 'dOwn') { e.preventDefault(); addDhikr(); return; }
     if (route.name === 'mushaf' && $('#sheet').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { if (e.key === 'ArrowLeft') mTurn(1); if (e.key === 'ArrowRight') mTurn(-1); }
     if (e.key === 'Enter' && e.target.id === 'adminPass') { e.preventDefault(); adminLogin(); }
     if (e.key === 'Enter' && e.target.id === 'mGoPage') { e.preventDefault(); mGo(); }

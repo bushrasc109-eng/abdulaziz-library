@@ -85,6 +85,22 @@
     ctx.restore();
   }
 
+  // باركود الموقع جاهز مسبقاً (٢٩×٢٩، كل صف رقم بأساس ٣٦) حتى لا نحمّل مكتبة كاملة لأجله
+  const QR = {
+    vercel: '8uaiyn 4j7qyp 6har19 6gl8wt 6h2jx9 4isda9 8tz2pr ddds 5jhkt3 797r5i 2q761g kwbx5 8rn0h 3j9zsv 3gm47p 7o0smt 270t9k 4r7n2u 85usvd 7oqcm4 8tzsvy zo60 8u7plk 4jjci9 6gz6k9 6h5ugx 6gaks7 4ipqv1 8u8mr4',
+    github: '8tjptr 4ji6gx 6gwrj1 6gdavx 6ha44d 4j5xz5 8tz2pr 116o0 7br9me 69evrd 276wpq 7e26dy 8et80b 1jrd6o 5s0c3z 6ac9pm 7lbw6a 2in5gp 5wwwoj 1nawz 4sul10 nz13 8uaxci 4ij8da 6gjeur 6heijg 6ghtlp 4je3si 8tw7oa'
+  };
+  function drawQR(ctx, x, y, m, url) {
+    const rows = (/github\.io/.test(url) ? QR.github : QR.vercel).split(' ').map(r => parseInt(r, 36)), n = 29;
+    // بلا خلفية: أبيض فوق الداكن وكحلي فوق الفاتح، حسب ما تحته فعلاً، ليبقى مقروءاً
+    const px = ctx.getImageData(x, y, n * m, n * m).data; let lum = 0;
+    for (let i = 0; i < px.length; i += 4) lum += px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+    ctx.save();
+    ctx.shadowBlur = 0; ctx.fillStyle = lum / (px.length / 4) > 140 ? '#0f2442' : '#ffffff';
+    rows.forEach((r, j) => { for (let i = 0; i < n; i++) if (r >> (n - 1 - i) & 1) ctx.fillRect(x + i * m, y + j * m, m, m); });
+    ctx.restore();
+  }
+
   /* opts: { kind: 'dua'|'ayah'|'salawat', text, source, quran, bg, size, name, url, label } */
   // نص النشرة كما كتبه الأدمن: كل سطر جديد يبدأ سطراً، والسطر الفارغ مسافة بين الفقرات
   const POST_FONT = '"Noto Naskh Arabic", "Amiri", serif', POST_LH = 1.75, POST_GAP = 0.9;
@@ -179,11 +195,12 @@
         ctx.fillText(l.t, W / 2, py + fullFit.size * POST_LH / 2); py += fullFit.size * POST_LH;
       }
     }
-    else for (; size >= 34; size -= 2) {
+    else for (; size >= (opts.own ? 24 : 34); size -= 2) {
       ctx.font = `${weight} ${size}px ${family}`;
-      lines = wrap(ctx, opts.text, maxW);
+      // الدعاء الخاص: نحترم الأسطر كما كتبها صاحبها
+      lines = opts.own ? opts.text.split('\n').filter(l => l.trim()).flatMap(l => wrap(ctx, l.trim(), maxW)) : wrap(ctx, opts.text, maxW);
       lh = size * lhK;
-      if (lines.length * lh <= bottom - top) break;
+      if (lines.length * lh <= bottom - top && (!opts.own || lines.every(l => ctx.measureText(l).width <= maxW))) break;
     }
     let y = 0;
     if (!fullFit) {
@@ -212,9 +229,13 @@
     ctx.fillStyle = bg.fg;
     ctx.font = `700 ${story ? 52 : 42}px "Amiri", serif`;
     ctx.fillText(opts.name + ' — رحمه الله', W / 2, footY + (story ? 140 : 100));
+    // الباركود يفتح المكتبة: في الزاوية اليسرى السفلى
+    if (story) drawQR(ctx, 74, H - 219, 5, opts.url); else drawQR(ctx, 66, H - 182, 4, opts.url);
     ctx.direction = 'ltr';
     ctx.fillStyle = rgba(bg.accent, 0.95);
-    ctx.font = `500 ${story ? 30 : 26}px "Noto Naskh Arabic", system-ui, sans-serif`;
+    // الرابط الطويل يُصغَّر حتى لا يلمس الباركود
+    let us = story ? 30 : 26;
+    do { ctx.font = `500 ${us}px "Noto Naskh Arabic", system-ui, sans-serif`; } while (ctx.measureText(opts.url).width > W - 500 && --us > 16);
     ctx.fillText(opts.url, W / 2, H - (story ? 110 : 82));
   }
 
