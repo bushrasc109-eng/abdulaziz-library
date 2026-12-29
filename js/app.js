@@ -790,7 +790,6 @@
         ${sw('morning', 'أذكار الصباح', 'بعد الفجر بنصف ساعة')}
         ${sw('evening', 'أذكار المساء', 'بعد العصر بنصف ساعة')}
         ${sw('kahf', 'سورة الكهف', 'صباح كل جمعة')}
-        ${sw('night', 'الثلث الأخير من الليل', 'عند دخول وقته')}
         ${st.on ? `<button class="btn ghost block" style="margin-top:16px" data-act="notify-test">${ICON.bell} أرسل تنبيهاً تجريبياً</button>` : ''}
       </div>`;
   }
