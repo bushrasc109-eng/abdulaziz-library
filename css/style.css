@@ -708,6 +708,19 @@ body.m-full .topbar, body.m-full .tabbar, body.m-full .mini-player, body.m-full 
 body.m-full .mushaf { padding-top: calc(env(safe-area-inset-top) + 6px); }
 body.m-full .m-player { bottom: calc(env(safe-area-inset-bottom) + 8px); }
 
+/* الجوال على جنب: صفحة المصحف بعرض الشاشة، بلا إطار */
+body.m-wide { background: var(--m-paper); }
+body.m-wide .wrap { max-width: none; padding-inline: max(28px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-left)); }
+body.m-wide .mushaf { margin-inline: 0; }
+body.m-wide .m-bar { display: flex; background: none; border: 0; padding: 6px 0 0; color: var(--m-frame); font-weight: 600; }
+body.m-wide .m-bar > span:last-child { display: none; }
+body.m-wide .m-title { padding: 4px 0; }
+body.m-wide .m-title b { font-size: 14px; }
+body.m-wide .m-sheet { margin-top: 0; padding: 4px 0 8px; border: 0; outline: 0; border-radius: 0; }
+body.m-wide .m-nav { display: flex; padding-bottom: 10px; }
+body.m-wide .m-nav .m-pageno, body.m-wide .bg-pattern { display: none; }
+body.m-wide .topbar { max-width: none; background: var(--m-paper); padding-inline: max(28px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-left)); }
+
 /* طبقة الاهتزاز في الآيفون: شفافة فوق زر العدّ، فيها مفتاح حقيقي يستقبل لمسة الإصبع */
 .hap { position: absolute; inset: 0; z-index: 1; border-radius: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .hap input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }

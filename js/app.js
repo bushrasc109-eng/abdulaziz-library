@@ -1179,6 +1179,7 @@
   // ٠ = مثل المصحف الورقي (١٥ سطراً)، وما فوقه تكبير تنساب فيه الكلمات
   const mZoom = () => Math.max(0, Math.min(3, +store.get('mushafZoom', 0) || 0));
   function mSetZoom(d) {
+    if (M.wide) { toast('الصفحة الآن بأكبر عرض — التكبير يعمل والجوال واقف'); return; }
     const z = Math.max(0, Math.min(3, mZoom() + d)); if (z === mZoom()) return;
     store.set('mushafZoom', z); vibrate(10); mDraw(); mZoomUI();
     toast(z ? 'تكبير ' + N(z) + ' من ' + N(3) : 'الحجم الأساسي — مثل المصحف الورقي');
@@ -1250,6 +1251,7 @@
       else { store.set('mushafPage', p); store.set('mushafPageSurah', surahOfKey(d.k[0])); }
       const top = $('#mushaf').getBoundingClientRect().top + window.scrollY - 70;
       if (window.scrollY > top) window.scrollTo({ top, behavior: 'instant' });
+      M.top = 0;
       [p + 1, p - 1].filter(x => x >= 1 && x <= 604).forEach(x => { mPageData(x).catch(() => { }); mPageFont(x).catch(() => { }); });
     } catch (e) {
       if (M.page === p && $('#mPage')) $('#mPage').innerHTML = `<div class="m-empty">تعذّر فتح الصفحة. تحتاج الصفحة اتصالاً بالإنترنت أول مرة، ثم تُحفظ للقراءة بدونه.<button class="btn sm" data-act="m-retry">إعادة المحاولة</button></div>`;
@@ -1257,7 +1259,8 @@
   }
   function mDraw() {
     const d = M.data, box = $('#mPage'); if (!d || !box) return;
-    const p = d.p, z = mZoom();
+    const p = d.p, z = M.wide ? 0 : mZoom();
+    M.w = window.innerWidth;
     $('[data-m="juz"]').textContent = 'الجزء ' + N(d.j);
     $('[data-m="surah"]').textContent = 'سورة ' + window.SURAHS[surahOfKey(d.k[0]) - 1];
     $('[data-m="pno"]').textContent = 'صفحة ' + N(p);
@@ -1277,7 +1280,7 @@
     // مسافة ثابتة بين الكلمات (٠٫١٥ من حجم الخط) كما في quran.com
     const widths = lines.map(l => [...l.children].reduce((s, c) => s + c.getBoundingClientRect().width, 0) + (l.children.length - 1) * 20 * 0.15);
     const widest = Math.max(1, ...widths);
-    M.fit = Math.min(42, 20 * (inner - 4) / widest);
+    M.fit = Math.min(M.wide ? 90 : 42, 20 * (inner - 4) / widest);
     if (z === 0) {
       lines.forEach((l, i) => l.classList.toggle('c', p <= 2 || widths[i] < widest * 0.8));
       box.style.fontSize = M.fit + 'px';
@@ -1503,8 +1506,35 @@
     // السحب لليمين يفتح الصفحة التالية، كتقليب المصحف الورقي
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { M.swiped = Date.now(); mTurn(dx > 0 ? 1 : -1); }
   }, { passive: true });
+  // الجوال على جنب: نفس أسطر المصحف بعرض الشاشة كاملاً، والنزول بالسحب
+  const WIDE = window.matchMedia('(orientation: landscape) and (max-height: 540px) and (min-width: 560px)');
+  function mWide() {
+    const on = route.name === 'mushaf' && WIDE.matches;
+    if (on === !!M.wide) return;
+    M.wide = on; document.body.classList.toggle('m-wide', on);
+    if (on) { M.wasFull = document.body.classList.contains('m-full'); mFull(true); }
+    else if (route.name === 'mushaf') mFull(!!M.wasFull);
+  }
+  // أول كلمة ظاهرة، حتى يبقى القارئ عند نفس السطر بعد لفّ الجوال
+  let mScrollT;
+  window.addEventListener('scroll', () => {
+    if (route.name !== 'mushaf') return;
+    clearTimeout(mScrollT);
+    mScrollT = setTimeout(() => { if (window.innerWidth === M.w) M.top = $$('#mPage .w').findIndex(w => w.getBoundingClientRect().top >= -8); }, 80);
+  }, { passive: true });
+  function mKeepPlace(i) {
+    const w = $$('#mPage .w')[i]; if (!w) return;
+    const y = w.getBoundingClientRect().top + window.scrollY, h = w.offsetHeight;
+    window.scrollTo({ top: i < 1 || y + h < window.innerHeight * 0.8 ? 0 : y - 8, behavior: 'instant' });
+  }
   let mResizeT;
-  window.addEventListener('resize', () => { clearTimeout(mResizeT); mResizeT = setTimeout(() => { if (route.name === 'mushaf') mDraw(); }, 150); });
+  window.addEventListener('resize', () => {
+    clearTimeout(mResizeT);
+    mResizeT = setTimeout(() => {
+      if (route.name !== 'mushaf' || window.innerWidth === M.w) return;
+      const i = M.top || 0; mWide(); mDraw(); mKeepPlace(i); M.top = i;
+    }, 150);
+  });
   function mClick(t) {
     const act = t.closest('[data-act]');
     if (act) {
@@ -1571,6 +1601,7 @@
     $('#main').style.zoom = route.name === 'mushaf' ? 1 : SCALES[fontLevel()];
     document.body.classList.toggle('in-mushaf', route.name === 'mushaf');
     if (route.name !== 'mushaf') document.body.classList.remove('m-full');
+    mWide();
     if (route.name === 'mushaf') mOpen(route.params); else if (M.playKey) mStop();
     applyScale();
     $('#backBtn').hidden = route.name === 'home';
