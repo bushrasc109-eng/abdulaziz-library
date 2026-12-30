@@ -1192,17 +1192,20 @@
   const surahOfKey = k => +k.split(':')[0];
   const ayahLabel = k => { const [s, a] = k.split(':').map(Number); return `سورة ${window.SURAHS[s - 1]} — الآية ${N(a)}`; };
 
+  const M_DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  // عنوان الشريط العلوي في المصحف: السورة وتحتها الجزء والحزب، والضغط عليه يفتح الفهرس
+  const M_TOP = `<button class="m-top" data-act="m-index"><b><span data-m="surah">المصحف</span>${M_DOWN}</b><small><span data-m="juz"></span> · <span data-m="hizb"></span></small></button>`;
   pages.mushaf = (params) => {
     const p = Math.max(1, Math.min(604, +params.p || store.get('mushafPage', 1)));
     M.page = p;
     const mine = store.get('mushafPage', null);
     return `<div class="mushaf" id="mushaf">
       ${params.w && mine ? `<button class="m-keep" data-act="m-mine">${BOOKMARK}<span>موضع قراءتك محفوظ: صفحة ${N(mine)}</span><b>ارجع له</b></button>` : ''}
-      <div class="m-bar"><span data-m="juz"></span><button class="m-title" data-act="m-index" aria-label="فهرس المصحف"><b data-m="surah">المصحف</b><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span data-m="hizb"></span></div>
+      <div class="m-bar"><span data-m="juz"></span><button class="m-title" data-act="m-index"><b data-m="surah">المصحف</b>${M_DOWN}</button></div>
       <div class="m-sheet" id="mPage"><div class="m-empty">جارٍ فتح الصفحة…</div></div>
       <div class="m-nav">
         <button class="m-navbtn" data-act="m-prev" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>السابقة</button>
-        <span class="m-pageno" data-m="pno">صفحة ${N(p)}</span>
+        <b data-m="pno" aria-label="صفحة ${N(p)}">${N(p)}</b>
         <button class="m-navbtn" data-act="m-next" aria-label="الصفحة التالية">التالية<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
       </div>
       <div class="m-player" id="mPlayer" hidden></div>
@@ -1241,7 +1244,6 @@
     }
     if (!side && $('.m-keep')) $('.m-keep').remove();
     const box = $('#mPage'); if (!box) return;
-    $('[data-m="pno"]').textContent = 'صفحة ' + N(p);
     mZoomUI();
     try {
       const [d] = await Promise.all([mPageData(p), mPageFont(p), mBaseFonts()]);
@@ -1261,11 +1263,12 @@
     const d = M.data, box = $('#mPage'); if (!d || !box) return;
     const p = d.p, z = M.wide ? 0 : mZoom();
     M.w = window.innerWidth;
-    $('[data-m="juz"]').textContent = 'الجزء ' + N(d.j);
-    $('[data-m="surah"]').textContent = 'سورة ' + window.SURAHS[surahOfKey(d.k[0]) - 1];
-    $('[data-m="pno"]').textContent = 'صفحة ' + N(p);
+    const put = (m, s) => $$(`[data-m="${m}"]`).forEach(e => { e.textContent = s; });
+    put('juz', 'الجزء ' + N(d.j));
+    put('surah', 'سورة ' + window.SURAHS[surahOfKey(d.k[0]) - 1]);
+    put('pno', N(p)); $('.m-nav [data-m="pno"]').setAttribute('aria-label', 'صفحة ' + N(p));
     const q = ((d.r || 1) - 1) % 4;
-    $('[data-m="hizb"]').textContent = (['', 'ربع ', 'نصف ', 'ثلاثة أرباع '][q]) + 'الحزب ' + N(d.hz);
+    put('hizb', (['', 'ربع ', 'نصف ', 'ثلاثة أرباع '][q]) + 'الحزب ' + N(d.hz));
     const word = ([c, vi]) => `<span class="w" data-vi="${vi}">${c}</span>`;
     const head = n => `<div class="m-head" role="heading" aria-level="3" aria-label="سورة ${window.SURAHS[n - 1]}"><span class="m-frame" aria-hidden="true">&#xFC20;</span><span class="m-sname" aria-hidden="true">${pad3(n)}</span></div>`;
     const bas = '<div class="m-bas" aria-label="بسم الله الرحمن الرحيم">&#xFC21;</div>';
@@ -1601,11 +1604,12 @@
     $('#main').style.zoom = route.name === 'mushaf' ? 1 : SCALES[fontLevel()];
     document.body.classList.toggle('in-mushaf', route.name === 'mushaf');
     if (route.name !== 'mushaf') document.body.classList.remove('m-full');
+    if (route.name === 'mushaf') { if (!$('#topbarTitle .m-top')) $('#topbarTitle').innerHTML = M_TOP; }
+    else $('#topbarTitle').textContent = TITLES[route.name];
     mWide();
     if (route.name === 'mushaf') mOpen(route.params); else if (M.playKey) mStop();
     applyScale();
     $('#backBtn').hidden = route.name === 'home';
-    $('#topbarTitle').textContent = TITLES[route.name];
     document.title = (TITLES[route.name] ? TITLES[route.name] + ' — ' : '') + 'مكتبة ' + S.name;
     if (scrollTop) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (route.name === 'tasbeeh') updateRing();
