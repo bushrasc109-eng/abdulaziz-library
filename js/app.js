@@ -65,7 +65,7 @@
   const RIYADH = window.CITIES[0];
   const DEFAULT_LOC = { name: RIYADH.name, lat: RIYADH.lat, lng: RIYADH.lng, country: 'SA', tz: 'Asia/Riyadh', source: 'default' };
   let loc = store.get('loc', null) || DEFAULT_LOC;
-  let geoStatus = 'idle'; // idle | locating | ok | denied | unavailable | timeout | unsupported | insecure
+  let geoStatus = 'idle'; // idle | ask | locating | ok | denied | unavailable | timeout | unsupported | insecure
   const inApp = /FBAN|FBAV|Instagram|Snapchat|Line\/|TikTok|musical_ly|Twitter|WhatsApp|LinkedIn/i.test(navigator.userAgent);
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
@@ -131,12 +131,18 @@
   async function initLocation() {
     const saved = store.get('loc', null);
     if (saved && saved.source === 'manual') { checkAwayFromManual(); return; }
-    if ((await geoPermission()) === 'denied') { geoStatus = 'denied'; refreshAll(); return; }
-    requestGPS(false);
+    // نافذة «السماح بالموقع» تظهر تلقائياً مرة واحدة فقط في أول زيارة. الآيفون لا يحفظ الإذن للمواقع،
+    // فلو طلبناه عند كل فتح لظهرت النافذة كل مرة. بعدها نستخدم الموقع المحفوظ، ونحدّثه بصمت إن كان الإذن ممنوحاً
+    const perm = await geoPermission();
+    if (perm === 'granted') { requestGPS(false); return; }
+    if (saved && saved.source === 'gps') return;
+    if (perm === 'denied') { geoStatus = 'denied'; refreshAll(); return; }
+    if (store.get('geoAsked', false)) { geoStatus = 'ask'; refreshAll(); return; }
+    store.set('geoAsked', true); requestGPS(false);
   }
   // عند الرجوع للموقع أو كل ١٥ دقيقة وهو مفتوح: نتحقق من الموقع من جديد
-  function recheckLocation(force) {
-    if (loc.source === 'gps' && (force || Date.now() - (loc.ts || 0) > 5 * 60000)) requestGPS(false);
+  async function recheckLocation(force) {
+    if (loc.source === 'gps' && (force || Date.now() - (loc.ts || 0) > 5 * 60000)) { if ((await geoPermission()) === 'granted') requestGPS(false); }
     else if (loc.source === 'manual') checkAwayFromManual();
   }
 
@@ -164,9 +170,11 @@
   }
   function geoNoteHTML() {
     if (loc.source === 'manual' && geoSuggest) return `<div class="geo-note"><span>يبدو أنك الآن في ${esc(geoSuggest.name)}، والأوقات المعروضة حسب ${esc(loc.name)}.</span><button class="btn sm" data-act="gps">حدّث حسب موقعي</button></div>`;
+    if (loc.source === 'gps' && loc.tz && loc.tz !== DEVICE_TZ && geoStatus !== 'locating') return `<div class="geo-note"><span>يبدو أنك مسافر: توقيت جوالك تغيّر، والأوقات المعروضة حسب ${esc(loc.name)}.</span><button class="btn sm" data-act="gps">حدّث موقعي</button></div>`;
     if (loc.source === 'gps' || loc.source === 'manual') return '';
     if (geoStatus === 'locating' || geoStatus === 'idle') return '';
     const msg = {
+      ask: 'الأوقات حالياً حسب الرياض. حدّد مدينتك مرة واحدة وتُحفظ.',
       denied: 'إذن الموقع مرفوض، فالأوقات حالياً حسب الرياض.',
       timeout: 'تعذّر تحديد موقعك، فالأوقات حالياً حسب الرياض.',
       unavailable: 'تعذّر تحديد موقعك، فالأوقات حالياً حسب الرياض.',
@@ -316,7 +324,7 @@
       <section class="card">
         <div class="row between"><h3>${ICON.pin.replace('<svg', '<svg style="color:var(--gold);vertical-align:middle"')} الموقع</h3><span class="xs muted">طريقة الحساب: ${t.methodLabel}</span></div>
         <p style="margin:8px 0 2px"><b data-bind="loc">${esc(locLabel())}</b></p>
-        <p class="xs muted" style="margin:0" data-bind="loc-src">${loc.source === 'gps' ? 'محدّد تلقائياً من موقع جوالك' : loc.source === 'manual' ? 'مدينة اخترتها بنفسك' : 'افتراضي — لم يُحدَّد موقعك بعد'}</p>
+        <p class="xs muted" style="margin:0" data-bind="loc-src">${loc.source === 'gps' ? 'محفوظ من موقع جوالك. إذا سافرت اضغط «حدّث حسب موقعي»' : loc.source === 'manual' ? 'مدينة اخترتها بنفسك' : 'افتراضي — لم يُحدَّد موقعك بعد'}</p>
         <div class="row" style="margin-top:14px;flex-wrap:wrap">
           <button class="btn sm" data-act="gps">${ICON.gps} حدّث حسب موقعي</button>
           <button class="btn sm ghost" data-act="loc-sheet">اختيار مدينة</button>
