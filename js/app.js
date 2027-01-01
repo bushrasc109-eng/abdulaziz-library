@@ -416,7 +416,7 @@
       ${mMarkNow ? `<a class="feature-link" href="#/mushaf?p=${mMarkNow.p}">${BOOKMARK}<span><h3>العلامة</h3><p>${ayahLabel(mMarkNow.k)}</p></span>${ICON.chev}</a>` : ''}
       <section>
         <h3 style="margin-bottom:10px">سور مختارة</h3>
-        <div class="surah-grid">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why, true)).join('')}</div>
+        <div class="surah-grid featured">${window.FEATURED_SURAHS.map(f => surahLink(f.n, f.why, true)).join('')}</div>
       </section>
       <section class="card">
         <div class="row between"><h3>ختمة القرآن</h3><span class="small muted">الختمات المكتملة: <b class="num">${N(khatmat)}</b></span></div>
@@ -1259,8 +1259,8 @@
   // لها موضعها الخاص، ولا تغيّر موضع «أكمل القراءة»
   function sidePlace(n) {
     const x = store.get('mushafSide', {})[n];
-    // البقرة تُقرأ على أيام، وغيرها يبدأ من أوله في المرة التالية
-    return x && Date.now() - x.at < (n === 2 ? 30 * 24 : 12) * 3600000 ? x.p : 0;
+    // البقرة وآل عمران تُقرآن على أيام، وغيرها يبدأ من أوله في المرة التالية
+    return x && Date.now() - x.at < (n === 2 || n === 3 ? 30 * 24 : 12) * 3600000 ? x.p : 0;
   }
   async function saveSide(n, p) {
     let idx; try { idx = await mIndex(); } catch (e) { return; }
