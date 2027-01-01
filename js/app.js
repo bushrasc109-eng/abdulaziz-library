@@ -250,7 +250,7 @@
       <div class="share-btns">
         <a class="btn gold-btn" href="#/card">${ICON.image} شارك كصورة</a>
         <button class="btn" data-act="share">${ICON.share} مشاركة</button>
-        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('مكتبة ' + S.name + ' رحمه الله\nصدقة جارية: علمٌ يُنتفع به، وأجرٌ نرجو أن يمتدّ إليه.\n' + location.origin + location.pathname)}">${ICON.whatsapp} واتساب</a>
+        <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('مكتبة ' + S.name + ' رحمه الله\nصدقة جارية: علمٌ يُنتفع به، وأجرٌ نرجو أن يمتدّ إليه.\n' + S.url)}">${ICON.whatsapp} واتساب</a>
       </div>
       <div class="divider" aria-hidden="true">${ICON.orn}</div>
       <h3>أضِف الصفحة كتطبيق على جوالك</h3>
@@ -945,7 +945,7 @@
     const c = document.createElement('canvas');
     const label = p.title.length > 34 ? p.title.slice(0, 33) + '…' : p.title;
     // النص كاملاً بأسطره: تُصغَّر الكتابة، وإذا طال كثيراً تطول الصورة حتى يظهر كله
-    window.CardMaker.draw(c, { kind: 'post', label, text: p.body.trim(), full: true, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: (location.host + location.pathname).replace(/\/$/, ''), image: img });
+    window.CardMaker.draw(c, { kind: 'post', label, text: p.body.trim(), full: true, quran: false, source: '', bg: p.bg, size: 'story', name: S.name, url: S.url.replace(/^https:\/\/|\/$/g, ''), image: img });
     return new Promise(r => c.toBlob(r, 'image/png'));
   }
   function preparePostShare(p) { if (!postBlobs[p.id]) postBlobs[p.id] = buildPostBlob(p).catch(() => null); }
@@ -1147,7 +1147,7 @@
       kind: st.kind, label: CARD_KINDS[st.kind].label,
       text: st.kind === 'own' ? item.t.trim() || 'اكتب دعاءك…' : item.t.replace(/[﴿﴾]/g, '').trim(), quran, own: st.kind === 'own',
       source: item.s || '', bg: st.bg, size: st.size,
-      name: S.name, url: (location.host + location.pathname).replace(/\/$/, '')
+      name: S.name, url: S.url.replace(/^https:\/\/|\/$/g, '')
     });
     prepareCardBlob();
   }
@@ -1806,7 +1806,7 @@
   }
 
   async function shareSite(text) {
-    const url = location.origin + location.pathname;
+    const url = S.url;
     const data = { title: 'مكتبة ' + S.name, text: text || ('مكتبة ' + S.name + ' رحمه الله\nصدقة جارية: علمٌ يُنتفع به، وأجرٌ نرجو أن يمتدّ إليه.'), url };
     if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     copy((text ? text + '\n' : '') + url, 'تم نسخ الرابط');
@@ -1938,7 +1938,7 @@
     const sur = t.closest('[data-surah]'); if (sur) store.set('lastSurah', +sur.dataset.surah);
     const inst = t.closest('[data-install]');
     if (inst) { $$('[data-install]').forEach(b => b.classList.toggle('active', b === inst)); $('#installSteps').innerHTML = installSteps(inst.dataset.install); return; }
-    const cp = t.closest('[data-copy]'); if (cp) { copy(window.DUAS[+cp.dataset.copy].t + '\n\n— ' + location.origin + location.pathname, 'تم نسخ الدعاء'); return; }
+    const cp = t.closest('[data-copy]'); if (cp) { copy(window.DUAS[+cp.dataset.copy].t + '\n\n— ' + S.url, 'تم نسخ الدعاء'); return; }
     const sd = t.closest('[data-share-dua]'); if (sd) { shareSite(window.DUAS[+sd.dataset.shareDua].t + '\n\nادعُ لـ' + S.name + ' رحمه الله'); return; }
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-sunnah]'); if (b) toggleSunnah(b.dataset.sunnah); });

@@ -1,5 +1,6 @@
 /* بيانات الموقع — عدّل هنا الاسم والروابط والمحتوى */
 window.SITE = {
+  url: 'https://abdulaziz-library.vercel.app/', // الرابط الوحيد الذي يُشارك
   name: 'عبدالعزيز موسى البحر',
   nameWithFather: 'عبدالعزيز بن موسى',
   donateUrl: 'https://ehsan.sa/donationcampaign/details/2505395',
