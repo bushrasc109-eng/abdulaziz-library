@@ -325,14 +325,6 @@ textarea.own-dua { padding: 12px 14px; line-height: 1.9; font-size: 18px; resize
 .dua-group { margin-top: 26px; font-size: 21px; }
 .surah small:empty { display: none; }
 
-.rawatib-table { width: 100%; border-collapse: collapse; text-align: center; font-variant-numeric: tabular-nums; }
-.rawatib-table th, .rawatib-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
-.rawatib-table thead th { font-size: 14px; color: var(--muted); font-weight: 600; background: var(--bg-2); }
-.rawatib-table thead th:first-child { border-radius: 0 12px 12px 0; }
-.rawatib-table thead th:last-child { border-radius: 12px 0 0 12px; }
-.rawatib-table tbody th { text-align: start; font-weight: 600; }
-.rawatib-table td { color: var(--primary); font-weight: 700; font-size: 18px; }
-.rawatib-table tfoot th, .rawatib-table tfoot td { border-bottom: 0; font-size: 15px; color: var(--gold); }
 
 /* =====================================================================
    تحسينات القراءة وسهولة الاستخدام (كبار السن والشباب)
@@ -740,3 +732,38 @@ body.m-wide .topbar { max-width: none; background: var(--m-paper); padding-inlin
 /* اسم المكتبة في الشريط العلوي: شعار الموقع بالخط، بلون الموقع في الوضعين */
 .title-logo { display: inline-block; vertical-align: middle; height: 38px; width: 84px; background: var(--primary); -webkit-mask: url(../icons/title-logo.png) center / contain no-repeat; mask: url(../icons/title-logo.png) center / contain no-repeat; }
 .topbar-title:has(.title-logo) { text-align: right; margin-right: -40px; }
+
+/* السنن مع كل صلاة */
+button.time-row { width: 100%; border-width: 1px 0 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+button.time-row.next { background: var(--gold-soft); }
+.times-list > button.time-row:first-child { border-top: 0; }
+.time-row .name { flex: 1; min-width: 0; }
+.time-row .name > svg { flex: none; }
+.time-row small { display: block; font-size: 14px; line-height: 1.5; color: var(--muted); font-weight: 400; }
+.time-row .t { white-space: nowrap; }
+.time-row .cd { flex: none; width: 18px; height: 18px; margin-inline-start: 10px; color: var(--muted); transition: transform .2s; }
+.times-list:has(.more) > div.time-row > .t { margin-inline-end: 28px; }
+.time-row[aria-expanded="true"] { opacity: 1; }
+.time-row[aria-expanded="true"] .cd { transform: rotate(180deg); }
+.sunnah-more { padding: 2px 20px 14px; background: var(--bg-2); }
+.sunnah-more[hidden] { display: none; }
+.sunnah-more > div { padding: 12px 0; }
+.sunnah-more > div + div { border-top: 1px solid var(--border); }
+.sunnah-more p { margin: 0; }
+.sn-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--primary); }
+.sn-tag { flex: none; font-size: 13px; color: var(--muted); }
+.sn-tag.sure { color: var(--gold); font-weight: 700; }
+.sunnah-more .sn-at { font-size: 15px; }
+.sunnah-more .sn-q { margin: 4px 0 2px; line-height: 1.9; }
+.rawatib-note { margin: 16px 0 4px; padding: 0 8px; text-align: center; font-size: 15.5px; line-height: 1.9; }
+.rawatib-note b, .rawatib-note small { display: block; }
+.rawatib-note b { color: var(--gold); }
+.rawatib-note small { color: var(--muted); font-size: 13px; }
+
+/* دعاء ختم القرآن */
+.khatm-dua p { margin: 0; padding: 14px 0; font-family: var(--font-display); font-size: 21px; line-height: 2.1; text-align: center; text-wrap: pretty; }
+.khatm-dua p + p { border-top: 1px solid var(--border); }
+.khatm-dua h3 { margin: 0; }
+.khatm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.khatm-btns .btn { justify-content: center; }
+.khatm-new { display: block; text-align: center; padding: 10px; color: var(--gold); }

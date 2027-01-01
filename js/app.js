@@ -19,6 +19,7 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 
   const ICON = {
+    chevDown: '<svg class="cd" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
     pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     gps: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>',
     lamp: '<svg viewBox="0 0 24 24"><path d="M12 2v3M8 5h8l-1 3H9zM7 8h10l2 8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M10 19v3h4v-3"/></svg>',
@@ -228,12 +229,12 @@
         <span>${full ? 'الصلاة القادمة' : 'أوقات الصلاة'}</span>
         <button class="loc-pill" data-act="loc-sheet" aria-label="تغيير الموقع">${ICON.pin}<span data-bind="loc">${esc(locLabel())}</span></button>
       </div>
-      <p class="next-label center">تبقّى على أذان <b data-bind="next-name">${nx.name}</b></p>
+      <p class="next-label center">تبقّى على أذان <b data-bind="next-name">${pName(nx.key, nx.at)}</b></p>
       <p class="countdown center" data-countdown aria-live="off">${fmtCountdown(nx.at - now)}</p>
       <p class="countdown-words" data-countdown-words>${countdownWords(nx.at - now)}</p>
       <p class="next-time center num" data-bind="next-time">${fmtTime(nx.at, loc.tz)}</p>
       <div class="dates"><span>${esc(h.text)}</span><span>•</span><span>${fmtGreg(now, loc.tz)}</span></div>
-      ${full ? '' : `<div class="mini-times">${shown.map(k => `<div class="${nx.key === k ? 'now' : ''}">${P.NAMES[k]}<b class="num">${fmtTime(t[k], loc.tz).replace(/\s?[صم]$/, '')}</b></div>`).join('')}</div>`}
+      ${full ? '' : `<div class="mini-times">${shown.map(k => `<div class="${nx.key === k ? 'now' : ''}">${pName(k, t[k])}<b class="num">${fmtTime(t[k], loc.tz).replace(/\s?[صم]$/, '')}</b></div>`).join('')}</div>`}
       ${geoNoteHTML()}
       <button class="notify-btn ${notifyState().on ? 'on' : ''}" data-act="notify-sheet">${ICON.bell}<span>${notifyState().on ? 'تنبيهات الأذان مفعّلة — تعديل' : 'فعّل تنبيهات الأذان'}</span></button>
     </section>`;
@@ -321,6 +322,7 @@
     <div class="stack">
       <div data-region="hero">${prayerHero(true)}</div>
       <section class="card times-list" data-region="times">${timesList(t, nx, now)}</section>
+      <p class="rawatib-note"><b>السنن الرواتب المؤكّدة ${N(12)} ركعة</b>«ما من عبدٍ مسلمٍ يصلّي لله كلَّ يومٍ ثنتي عشرة ركعةً تطوّعاً غير فريضةٍ إلا بنى الله له بيتاً في الجنة»<small>رواه مسلم (٧٢٨)</small></p>
       <section class="card">
         <div class="row between"><h3>${ICON.pin.replace('<svg', '<svg style="color:var(--gold);vertical-align:middle"')} الموقع</h3><span class="xs muted">طريقة الحساب: ${t.methodLabel}</span></div>
         <p style="margin:8px 0 2px"><b data-bind="loc">${esc(locLabel())}</b></p>
@@ -341,29 +343,38 @@
           </div>
         </div>
       </section>
-      <section class="card">
-        <h3>السنن الرواتب</h3>
-        <p class="small muted" style="margin:4px 0 10px">«من صلّى اثنتي عشرة ركعة في يوم وليلة بُني له بهنّ بيتٌ في الجنة»</p>
-        <table class="rawatib-table">
-          <thead><tr><th scope="col">الصلاة</th><th scope="col">قبل</th><th scope="col">بعد</th></tr></thead>
-          <tbody>
-            ${[['الفجر', 2, 0], ['الظهر', 4, 2], ['المغرب', 0, 2], ['العشاء', 0, 2]].map(([n, b, a]) => `<tr><th scope="row">${n}</th><td>${b ? N(b) : '—'}</td><td>${a ? N(a) : '—'}</td></tr>`).join('')}
-          </tbody>
-          <tfoot><tr><th scope="row">المجموع</th><td colspan="2">${N(12)} ركعة</td></tr></tfoot>
-        </table>
+      <section>
+        <h3 style="margin-bottom:4px">سنن أخرى يومية</h3>
+        <p class="small muted" style="margin:0 0 10px">غير مرتبطة بصلاة مفروضة بعينها</p>
+        <div class="card times-list">${window.DAILY_SUNNAH.map(d => sunnahRow(d.id, 'time-row', `<span class="name">${ICON[d.icon]}<span>${d.name}<small>${d.sum}</small></span></span>`, d.items)).join('')}</div>
       </section>
     </div>`;
   };
   // بعد العشاء يكون الفجر القادم فجر الغد، فنعرض وقته هو بدل فجر اليوم الذي مضى
   // بعد العشاء تُعرض أوقات الغد كلها (منتصف الليل والثلث الأخير لا يتغيران إلا بعد الفجر)
+  // الظهر يوم الجمعة يظهر باسم «الجمعة»
+  const isFri = d => !!d && weekday(d, loc.tz) === 5;
+  const pName = (k, at) => k === 'dhuhr' && isFri(at) ? 'الجمعة' : P.NAMES[k];
   function withNextFajr(t, nx) { return (nx.key === 'fajr' && t.isha && nx.at > t.isha) ? P.forDay(loc, new Date(nx.at.getTime())) : t; }
   function timesList(t, nx, now) {
     t = withNextFajr(t, nx);
-    return P.ORDER.map(k => `
-      <div class="time-row ${nx.key === k && t[k] && t[k] > now ? 'next' : ''} ${t[k] && t[k] <= now ? 'passed' : ''}">
-        <span class="name">${ICON[PRAYER_ICON[k]]}${P.NAMES[k]}<span class="badge">القادمة</span></span>
-        <span class="t">${fmtTime(t[k], loc.tz)}</span>
-      </div>`).join('') + nightRows(now);
+    return P.ORDER.map(k => {
+      const info = window.PRAYER_SUNNAH[k === 'dhuhr' && isFri(t[k]) ? 'jumuah' : k];
+      const cls = `time-row ${nx.key === k && t[k] && t[k] > now ? 'next' : ''} ${t[k] && t[k] <= now ? 'passed' : ''}`;
+      const name = `<span class="name">${ICON[PRAYER_ICON[k]]}<span>${pName(k, t[k])}<span class="badge">القادمة</span>${info ? `<small>${info.sum}</small>` : ''}</span></span><span class="t">${fmtTime(t[k], loc.tz)}</span>`;
+      return info ? sunnahRow(k, cls, name, info.items) : `<div class="${cls}">${name}</div>`;
+    }).join('') + nightRows(now);
+  }
+  // صف يفتح تفاصيل السنّة تحته. يبقى مفتوحاً عند تحديث الصفحة التلقائي
+  let openSunnah = '';
+  const sunnahRow = (id, cls, name, items) => `<button class="${cls} more" data-sunnah="${id}" aria-expanded="${openSunnah === id}" aria-controls="sn-${id}">${name}${ICON.chevDown}</button>
+      <div class="sunnah-more" id="sn-${id}" ${openSunnah === id ? '' : 'hidden'}>${items.map(i => `<div><p class="sn-h"><b>${i.t}</b><span class="sn-tag ${i.sure ? 'sure' : ''}">${i.sure ? 'مؤكّدة' : 'مستحبّة'}</span></p>${i.at ? `<p class="sn-at">${i.at}</p>` : ''}<p class="sn-q">${i.q}</p><p class="xs muted">${i.s}</p></div>`).join('')}</div>`;
+  function toggleSunnah(id) {
+    openSunnah = openSunnah === id ? '' : id;
+    $$('[data-sunnah]').forEach(b => {
+      const on = b.dataset.sunnah === openSunnah;
+      b.setAttribute('aria-expanded', on); $('#sn-' + b.dataset.sunnah).hidden = !on;
+    });
   }
   function nightRows(now) {
     const n = P.night(loc, now);
@@ -377,6 +388,22 @@
     return row('moon', 'منتصف الليل', n.midnight, n.midnight <= now ? 'passed' : '')
       + row('stars', 'الثلث الأخير من الليل', n.lastThird, lastThirdNow ? 'next' : n.end <= now ? 'passed' : '');
   }
+
+  // يُفتح بعد صفحة ٦٠٤، أو عند اكتمال الأجزاء الثلاثين (done)
+  pages.khatma = (params) => `
+    <div class="page-head">${params.done ? `<div class="khatm-done"><h2>تقبّل الله منك</h2><p class="muted">أتممت ختم القرآن الكريم، جعله الله شفيعاً لك ونوراً</p></div>` : '<h2>دعاء ختم القرآن</h2>'}</div>
+    <div class="stack">
+      <section class="card khatm-dua">
+        ${params.done ? '<h3 class="center">دعاء ختم القرآن</h3>' : ''}
+        ${window.KHATM_DUA.map(p => `<p>${p}</p>`).join('')}
+      </section>
+      <p class="xs muted center" style="margin:14px 0 0">لم يثبت للختم دعاءٌ مخصوص، فادعُ بما تشاء من خير الدنيا والآخرة.</p>
+      <div class="khatm-btns">
+        <button class="btn" data-act="khatm-copy">نسخ الدعاء</button>
+        ${params.done ? '<a class="btn ghost" href="#/quran">رجوع للقرآن</a>' : '<a class="btn ghost" href="#/mushaf?p=604">رجوع للمصحف</a>'}
+      </div>
+      ${params.done ? '' : '<a class="khatm-new" href="#/mushaf?p=1">ابدأ من سورة الفاتحة</a>'}
+    </div>`;
 
   pages.quran = () => {
     const juz = store.get('juz', []), khatmat = store.get('khatmat', 0);
@@ -1214,7 +1241,7 @@
       <div class="m-nav">
         <button class="m-navbtn" data-act="m-prev" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>السابقة</button>
         <b data-m="pno" aria-label="صفحة ${N(p)}">${N(p)}</b>
-        <button class="m-navbtn" data-act="m-next" aria-label="الصفحة التالية">التالية<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button class="m-navbtn" data-act="m-next" aria-label="الصفحة التالية"><span data-m="next">التالية</span><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
       </div>
       <div class="m-player" id="mPlayer" hidden></div>
     </div>`;
@@ -1274,6 +1301,8 @@
     const put = (m, s) => $$(`[data-m="${m}"]`).forEach(e => { e.textContent = s; });
     put('juz', 'الجزء ' + N(d.j));
     put('surah', 'سورة ' + window.SURAHS[surahOfKey(d.k[0]) - 1]);
+    const last = p === 604 && !route.params.w;
+    put('next', last ? 'دعاء الختم' : 'التالية'); $('.m-nav [data-act="m-next"]').setAttribute('aria-label', last ? 'دعاء ختم القرآن' : 'الصفحة التالية');
     put('pno', N(p)); $('.m-nav [data-m="pno"]').setAttribute('aria-label', 'صفحة ' + N(p));
     const q = ((d.r || 1) - 1) % 4;
     put('hizb', (['', 'ربع ', 'نصف ', 'ثلاثة أرباع '][q]) + 'الحزب ' + N(d.hz));
@@ -1505,7 +1534,11 @@
     if (!(v >= 1 && v <= 604)) { toast('اكتب رقم صفحة من ١ إلى ٦٠٤'); return; }
     closeSheet(); mShow(v, true);
   }
-  function mTurn(d) { if (route.name === 'mushaf') mShow(M.page + d); }
+  function mTurn(d) {
+    if (route.name !== 'mushaf') return;
+    if (d > 0 && M.page === 604 && !route.params.w) { location.hash = '#/khatma'; return; }
+    mShow(M.page + d);
+  }
   let mTouch = null;
   document.addEventListener('touchstart', e => {
     if (route.name !== 'mushaf' || !e.target.closest('#mPage') || e.touches.length > 1) { mTouch = null; return; }
@@ -1594,7 +1627,7 @@
   }
 
   /* ====================== التوجيه ====================== */
-  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم', rawafid: 'روافد', mushaf: 'المصحف' };
+  const TITLES = { home: '', prayer: 'الصلاة', quran: 'القرآن الكريم', adhkar: 'الأذكار', tasbeeh: 'المسبحة', duas: 'ادعُ له', card: 'شارك كصورة', post: 'نشرة', posts: 'النشرات', admin: 'لوحة التحكم', rawafid: 'روافد', mushaf: 'المصحف', khatma: 'دعاء الختم' };
   let route = { name: 'home', params: {} };
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
@@ -1608,7 +1641,7 @@
     route = parseHash();
     const main = $('#main');
     main.innerHTML = pages[route.name](route.params);
-    $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === route.name || (route.name === 'duas' && a.dataset.tab === 'home') || (route.name === 'mushaf' && a.dataset.tab === 'quran')));
+    $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === route.name || (route.name === 'duas' && a.dataset.tab === 'home') || ((route.name === 'mushaf' || route.name === 'khatma') && a.dataset.tab === 'quran')));
     $('#main').style.zoom = route.name === 'mushaf' ? 1 : SCALES[fontLevel()];
     document.body.classList.toggle('in-mushaf', route.name === 'mushaf');
     if (route.name !== 'mushaf') document.body.classList.remove('m-full');
@@ -1862,6 +1895,7 @@
             <button class="btn block ghost" data-act="close-sheet">إلغاء</button>
           </div>`);
       }
+      else if (a === 'khatm-copy') copy(window.KHATM_DUA.join('\n\n'), 'تم نسخ الدعاء');
       else if (a === 'khatma-reset-confirm') { store.set('juz', []); closeSheet(); render(false); toast('بدأت ختمة جديدة'); }
       return;
     }
@@ -1901,10 +1935,11 @@
     const cp = t.closest('[data-copy]'); if (cp) { copy(window.DUAS[+cp.dataset.copy].t + '\n\n— ' + location.origin + location.pathname, 'تم نسخ الدعاء'); return; }
     const sd = t.closest('[data-share-dua]'); if (sd) { shareSite(window.DUAS[+sd.dataset.shareDua].t + '\n\nادعُ لـ' + S.name + ' رحمه الله'); return; }
   });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-sunnah]'); if (b) toggleSunnah(b.dataset.sunnah); });
   function toggleJuz(n) {
     let j = store.get('juz', []);
     j = j.includes(n) ? j.filter(x => x !== n) : j.concat(n);
-    if (j.length === 30) { store.set('khatmat', store.get('khatmat', 0) + 1); j = []; toast('ختمت القرآن — تقبّل الله'); vibrate([80, 60, 160]); }
+    if (j.length === 30) { store.set('khatmat', store.get('khatmat', 0) + 1); store.set('juz', []); vibrate([80, 60, 160]); location.hash = '#/khatma?done=1'; return; }
     else vibrate(20);
     store.set('juz', j); render(false);
   }
@@ -1944,7 +1979,7 @@
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement.classList.contains('dhikr')) { e.preventDefault(); dhikrTap(document.activeElement); }
   });
   $('#sheetBackdrop').addEventListener('click', closeSheet);
-  $('#backBtn').addEventListener('click', () => { if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back(); else location.hash = '#/'; });
+  $('#backBtn').addEventListener('click', () => { if (route.name === 'khatma') { location.hash = route.params.done ? '#/quran' : '#/mushaf?p=604'; return; } if (history.length > 1 && document.referrer.startsWith(location.origin)) history.back(); else location.hash = '#/'; });
 
   function focusOn() { return !!store.get('adhkarFocus', false); }
 
