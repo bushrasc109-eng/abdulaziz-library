@@ -762,9 +762,25 @@ button.time-row.next { background: var(--gold-soft); }
 .rawatib-note small { color: var(--muted); font-size: 13px; }
 
 /* دعاء ختم القرآن */
-.khatm-dua p { margin: 0; padding: 14px 0; font-family: var(--font-display); font-size: 21px; line-height: 2.1; text-align: center; text-wrap: pretty; }
-.khatm-dua p + p { border-top: 1px solid var(--border); }
+/* النهاري: صفحة مصحف بإطارها. الليلي: بطاقة كحلية بلا إطار */
+.khatm-dua { --k-star: var(--m-frame); --k-hole: var(--m-paper); background: var(--m-paper); color: var(--m-ink); border: 2px solid var(--m-frame); outline: 1px solid var(--m-frame); outline-offset: -7px; border-radius: 12px; padding: 30px 24px; }
+.khatm-dua p { margin: 0; font-family: var(--font-display); font-size: 22px; line-height: 2.25; text-align: justify; text-align-last: center; }
+.khatm-dua p + p, .khatm-dua h3 + p { margin-top: 10px; }
+.khatm-dua b { color: var(--k-star); }
 .khatm-dua h3 { margin: 0; }
+.k-star { width: .8em; height: .8em; margin: 0 .35em; vertical-align: -.04em; fill: var(--k-star); stroke: none; }
+.k-end { white-space: nowrap; }
+.k-star circle { fill: var(--k-hole); }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .khatm-dua { --k-star: #8fd6ca; --k-hole: #234468; background: linear-gradient(160deg, #1d3557, #2b4f7a); color: #f7faf9; border: 0; outline: 0; border-radius: var(--radius); }
+:root:not([data-theme="light"]) .khatm-dua h3 { color: inherit; }
+:root:not([data-theme="light"]) .khatm-dua p { text-align: center; text-align-last: auto; text-wrap: pretty; }
+}
+:root[data-theme="dark"] .khatm-dua { --k-star: #8fd6ca; --k-hole: #234468; background: linear-gradient(160deg, #1d3557, #2b4f7a); color: #f7faf9; border: 0; outline: 0; border-radius: var(--radius); }
+:root[data-theme="dark"] .khatm-dua h3 { color: inherit; }
+:root[data-theme="dark"] .khatm-dua p { text-align: center; text-align-last: auto; text-wrap: pretty; }
+.khatm-note { margin: 18px 0 0; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.9; }
+.khatm-note span { display: block; }
 .khatm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .khatm-btns .btn { justify-content: center; }
 .khatm-new { display: block; text-align: center; padding: 10px; color: var(--gold); }

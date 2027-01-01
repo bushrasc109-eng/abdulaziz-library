@@ -389,15 +389,21 @@
       + row('stars', 'الثلث الأخير من الليل', n.lastThird, lastThirdNow ? 'next' : n.end <= now ? 'passed' : '');
   }
 
+  // النص متصل كصفحة المصحف: نجمة بين الأدعية، و«اللهم» ملوّنة، والصلاة على النبي ﷺ في سطر وحدها
+  function khatmDuaHTML() {
+    const star = '<svg class="k-star" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14"/><rect x="5" y="5" width="14" height="14" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="3"/></svg>';
+    const d = window.KHATM_DUA.map(p => p.replace(/\.$/, '').replace(/اللَّهُمَّ|^رَبَّنَا/g, '<b>$&</b>'));
+    return `<p>${d.slice(0, -1).map((p, i) => i < d.length - 2 ? p.replace(/\S+$/, `<span class="k-end">$& ${star}</span>`) : p).join(' ')}</p><p>${d[d.length - 1]}</p>`;
+  }
   // يُفتح بعد صفحة ٦٠٤، أو عند اكتمال الأجزاء الثلاثين (done)
   pages.khatma = (params) => `
     <div class="page-head">${params.done ? `<div class="khatm-done"><h2>تقبّل الله منك</h2><p class="muted">أتممت ختم القرآن الكريم، جعله الله شفيعاً لك ونوراً</p></div>` : '<h2>دعاء ختم القرآن</h2>'}</div>
     <div class="stack">
       <section class="card khatm-dua">
         ${params.done ? '<h3 class="center">دعاء ختم القرآن</h3>' : ''}
-        ${window.KHATM_DUA.map(p => `<p>${p}</p>`).join('')}
+        ${khatmDuaHTML()}
       </section>
-      <p class="xs muted center" style="margin:14px 0 0">لم يثبت للختم دعاءٌ مخصوص، فادعُ بما تشاء من خير الدنيا والآخرة.</p>
+      <p class="khatm-note"><span>من جوامع الدعاء، ولم يثبت عن الرسول ﷺ</span> <span>دعاءٌ مخصوصٌ للختمة، فادعُ بما شئت.</span></p>
       <div class="khatm-btns">
         <button class="btn" data-act="khatm-copy">نسخ الدعاء</button>
         ${params.done ? '<a class="btn ghost" href="#/quran">رجوع للقرآن</a>' : '<a class="btn ghost" href="#/mushaf?p=604">رجوع للمصحف</a>'}
